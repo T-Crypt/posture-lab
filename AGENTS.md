@@ -1,0 +1,46 @@
+# AGENTS.md
+
+Two-package research lab. `scme` (Security Control Mutation Engine) and `sdg`
+(Security Drift Genealogy) are independent tracks in one repo.
+
+## Rules that matter here
+
+- **No cross-package imports.** `scme` must not import `sdg` and vice versa.
+  The contract between them is `schema/security-environment.schema.json` plus
+  the conformance cases in `schema/conformance/`. Both test suites run those
+  cases. If you change evaluator semantics, change them in both packages and
+  update the conformance cases in the same commit.
+- **Zero runtime dependencies.** Core code is stdlib only (Python 3.11+).
+  Dev deps are pytest and ruff. Add a runtime dep only with a reason in an ADR.
+- **Determinism everywhere.** Stable ordering (file order, then `ts` then `id`
+  for events), no randomness, no clocks in logic. Reports must be diffable.
+- **Purity.** Mutations and event replay return new environments; the input
+  environment is never mutated in place.
+- Fixtures are JSON, not YAML. The schema is the only file format contract.
+
+## Build / test
+
+    python3 -m pytest            # from repo root, runs both suites, no install needed
+    ruff check scme sdg          # lint both packages
+
+Per package, after `uv pip install -e scme` (or `sdg`): `pytest -q` inside the
+package directory, console commands `scme` and `sdg`.
+
+## Adding things
+
+- Control kind or mutation op: register in `scme/src/scme/modules/core.py` or
+  a sibling pack module imported from `scme/src/scme/modules/__init__.py`.
+  Add the matching evaluator branch in `sdg/src/sdg/evaluate.py` and a
+  conformance case if it changes evaluation semantics.
+- Invariant: new function in the evaluator plus a conformance case.
+- Audit-log adapter (sdg): new module under `sdg/src/sdg/`, must emit
+  `ChangeEvent` objects; replay and genealogy stay source-agnostic.
+- Environment fixtures: `*/examples/`. Keep them small enough to read in one
+  sitting and to assert exact violation counts on.
+
+## Conventions
+
+- Exit codes: 0 clean/informational, 1 violations found, 2 usage or parse
+  error. Both CLIs follow this.
+- No AI attribution in commits, docs, or code comments.
+- Docs are plain markdown, short sentences, no em dashes.

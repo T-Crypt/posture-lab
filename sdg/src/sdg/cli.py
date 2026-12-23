@@ -1,0 +1,169 @@
+"""Command line interface.
+
+Commands:
+    sdg replay --env <env> --events <events>          timeline with per-version status
+    sdg blame --env <env> --events <events>           first break, joint causes, restore
+    sdg restore-plan --env <env> --events <events>    revert steps plus verification
+
+Exit codes: 0 clean/informational, 1 violations found, 2 error.
+replay: 1 when any version is dirty. blame: 1 when a break is found.
+restore-plan: 1 when verification is dirty.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from typing import Any
+
+from sdg import __version__
+from sdg.events import EventError, load_jsonl
+from sdg.genealogy import analyze
+from sdg.model import DriftError, SecurityEnvironment
+from sdg.replay import ReplayError, replay
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="sdg",
+        description="Security Drift Genealogy: which administrative changes broke the invariant.",
+    )
+    parser.add_argument("--version", action="version", version=f"sdg {__version__}")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    for name, func, help_text in (
+        ("replay", _cmd_replay, "replay events and show per-version invariant status"),
+        ("blame", _cmd_blame, "first break, joint causes, and minimal restore"),
+        ("restore-plan", _cmd_restore_plan, "revert steps plus verification"),
+    ):
+        p = sub.add_parser(name, help=help_text)
+        p.add_argument("--env", required=True, help="path to a SecurityEnvironment JSON file")
+        p.add_argument("--events", required=True, help="path to a JSONL event file")
+        p.add_argument("--json", action="store_true", help="machine-readable output")
+        p.set_defaults(func=func)
+
+    return parser
+
+
+def _emit(payload: dict[str, Any], as_json: bool, human: str) -> None:
+    if as_json:
+        print(json.dumps(payload, indent=2))
+    else:
+        print(human)
+
+
+def _violation_line(violation: dict[str, Any]) -> str:
+    return f"{violation['principal']} -> {violation['resource']} via {' -> '.join(violation['path'])}"
+
+
+def _load(args: argparse.Namespace):
+    env = SecurityEnvironment.load(args.env)
+    events = load_jsonl(args.events)
+    return env, events
+
+
+def _cmd_replay(args: argparse.Namespace) -> int:
+    env, events = _load(args)
+    versions = replay(env, events)
+    payload = {
+        "environment": env.meta.get("name"),
+        "versions": [
+            {
+                "index": v.index,
+                "event": v.event.id if v.event else None,
+                "ts": v.event.ts if v.event else None,
+                "actor": v.event.actor if v.event else None,
+                "operation": v.event.operation if v.event else None,
+                "target": v.event.target if v.event else None,
+                "note": v.event.note if v.event else None,
+                "broken": v.broken,
+                "violations": v.violations,
+            }
+            for v in versions
+        ],
+    }
+    lines = [f"environment: {env.meta.get('name')}"]
+    for version in versions:
+        if version.event is None:
+            label = "baseline"
+        else:
+            label = f"{version.event.id} {version.event.ts} {version.event.actor} {version.event.operation} {version.event.target}"
+        status = "clean" if not version.broken else f"BROKEN ({len(version.violations)})"
+        lines.append(f"v{version.index}  {label:<70} {status}")
+        for violation in version.violations:
+            lines.append(f"      {_violation_line(violation)}")
+    _emit(payload, args.json, "\n".join(lines))
+    return 1 if any(v.broken for v in versions) else 0
+
+
+def _cmd_blame(args: argparse.Namespace) -> int:
+    env, events = _load(args)
+    versions = replay(env, events)
+    blame = analyze(versions)
+    if blame.first_break is None:
+        _emit({"first_break": None}, args.json, "no invariant violation in replayed history")
+        return 0
+
+    fb = blame.first_break
+    lines = [
+        f"baseline: {'clean' if not versions[0].violations else 'already dirty'}",
+        f"first break: {fb['id']} {fb['ts']} {fb['actor']} {fb['operation']} {fb['target']}",
+    ]
+    for violation in fb["violations"]:
+        lines.append(f"  violation: {_violation_line(violation)}")
+    if blame.joint_causes:
+        lines.append(
+            f"joint causes ({len(blame.joint_causes)} set(s); individually benign, the combination breaks the invariant):"
+        )
+        for position, group in enumerate(blame.joint_causes, start=1):
+            lines.append(f"  set {position}: {' + '.join(c['id'] for c in group)}")
+            for change in group:
+                lines.append(f"    {change['id']} {change['ts']} {change['actor']} {change['target']}")
+                lines.append(f"      state: {_compact(change['state_before'])} -> {_compact(change['state_after'])}")
+    benign = ", ".join(
+        f"{eid} {'clean' if count == 0 else f'{count} violation(s)'}"
+        for eid, count in blame.individually_benign.items()
+    )
+    lines.append(f"individually: {benign}")
+    if blame.minimal_reverts:
+        revert_ids = " + ".join(c["id"] for c in blame.minimal_reverts)
+        lines.append(f"minimal restore: revert {revert_ids}")
+        for step in blame.restore["steps"]:
+            lines.append(f"  {step['control']} ({step['action']}): {_compact(step['from'])} -> {_compact(step['to'])}")
+        verification = blame.restore["verification"]
+        status = "clean" if verification["clean"] else f"dirty ({len(verification['violations'])} violations)"
+        lines.append(f"  verification: {status}")
+    _emit(blame.to_dict(), args.json, "\n".join(lines))
+    return 1
+
+
+def _cmd_restore_plan(args: argparse.Namespace) -> int:
+    env, events = _load(args)
+    versions = replay(env, events)
+    blame = analyze(versions)
+    if blame.first_break is None or blame.restore is None:
+        _emit({"restore": None}, args.json, "no invariant violation in replayed history; nothing to restore")
+        return 0
+    lines = ["minimal restore (smallest verified revert set):"]
+    for step in blame.restore["steps"]:
+        lines.append(f"  {step['control']} ({step['action']}): {_compact(step['from'])} -> {_compact(step['to'])}")
+    verification = blame.restore["verification"]
+    status = "clean" if verification["clean"] else f"dirty ({len(verification['violations'])} violations)"
+    lines.append(f"verification: {status}")
+    _emit({"restore": blame.restore}, args.json, "\n".join(lines))
+    return 0 if verification["clean"] else 1
+
+
+def _compact(value: Any) -> str:
+    return json.dumps(value, separators=(",", ":"), sort_keys=True)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    try:
+        return args.func(args)
+    except (DriftError, EventError, ReplayError, ValueError, OSError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2

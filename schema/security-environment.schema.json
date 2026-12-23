@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://posture-lab.local/schema/security-environment.schema.json",
+  "title": "SecurityEnvironment",
+  "description": "Normalized, provider-agnostic security state (posture/v0). Implemented independently by scme and sdg; semantics are documented in docs/architecture.md.",
+  "type": "object",
+  "required": ["apiVersion", "kind", "meta", "principals", "resources", "controls", "edges"],
+  "additionalProperties": false,
+  "properties": {
+    "apiVersion": { "const": "posture/v0" },
+    "kind": { "const": "SecurityEnvironment" },
+    "meta": {
+      "type": "object",
+      "required": ["name"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "provider": { "type": "string", "description": "Origin system label: generic, entra, windows, firewall, ..." }
+      }
+    },
+    "principals": { "type": "array", "items": { "$ref": "#/$defs/principal" } },
+    "resources": { "type": "array", "items": { "$ref": "#/$defs/resource" } },
+    "controls": { "type": "array", "items": { "$ref": "#/$defs/control" } },
+    "edges": { "type": "array", "items": { "$ref": "#/$defs/edge" } }
+  },
+  "$defs": {
+    "principal": {
+      "type": "object",
+      "required": ["id"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "type": { "enum": ["user", "service", "device", "group"], "default": "user" },
+        "groups": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "resource": {
+      "type": "object",
+      "required": ["id", "type"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "type": { "enum": ["management_plane", "data", "backup", "network", "application"] },
+        "protection": { "enum": ["required", "optional"], "default": "required" },
+        "admin_groups": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Principals in these groups are legitimate for this resource and skipped by the protected-resource invariant."
+        }
+      }
+    },
+    "control": {
+      "type": "object",
+      "required": ["id", "class", "kind", "state"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "class": { "enum": ["identity", "endpoint", "network", "cloud_permission", "workflow", "recovery"] },
+        "kind": { "type": "string", "description": "Evaluator semantics; core kinds: mfa_requirement, policy_active, edr_policy, group_restriction." },
+        "state": { "type": "object" }
+      }
+    },
+    "edge": {
+      "type": "object",
+      "required": ["from", "to", "via", "requires"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "description": "Optional; generated as edge-<index> when absent." },
+        "from": { "type": "string", "description": "Principal id." },
+        "to": { "type": "string", "description": "Principal or resource id." },
+        "via": { "type": "string", "description": "Mechanism label: rmm-access, backup-agent, ..." },
+        "requires": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Control ids guarding this edge. The edge is blocked when at least one required control is effective for the traversing principal."
+        },
+        "workload": { "type": ["string", "null"], "description": "Optional workload label used by kind-specific evaluators, e.g. edr_policy exclusions." }
+      }
+    }
+  }
+}

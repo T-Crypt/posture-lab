@@ -1,0 +1,32 @@
+{
+  "mutations": [
+    {
+      "id": "m1",
+      "control": "ca-mfa",
+      "op": "add_exception",
+      "args": { "principal": "alice" },
+      "note": "temporary MFA exception, never removed"
+    },
+    {
+      "id": "m2",
+      "control": "rmm-access",
+      "op": "expand_groups",
+      "args": { "group": "contractors" },
+      "note": "contractor group granted RMM access for an audit"
+    },
+    {
+      "id": "m3",
+      "control": "ca-mfa",
+      "op": "add_exception",
+      "args": { "principal": "svc-legacy" },
+      "note": "old exception for a service account; guards nothing on its own"
+    },
+    {
+      "id": "m4",
+      "control": "edr-policy",
+      "op": "add_exclusion",
+      "args": { "workload": "legacy-installer" },
+      "note": "EDR exclusion for unrelated tooling; no effect on modeled paths"
+    }
+  ]
+}

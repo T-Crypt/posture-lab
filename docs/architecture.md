@@ -1,0 +1,103 @@
+# Architecture
+
+Both tracks implement the same contract: the Security Environment IR
+(`posture/v0`) and one invariant family. Neither package imports the other.
+The contract lives in `schema/` and is enforced on both sides by
+`schema/conformance/v0/evaluator-cases.json`.
+
+## Security Environment IR (posture/v0)
+
+JSON documents describing security state, provider-agnostic. Top level:
+`apiVersion`, `kind`, `meta`, `principals`, `resources`, `controls`, `edges`.
+Full field reference: `schema/security-environment.schema.json`.
+
+- **Principal**: an actor (user, service, device, group) with group
+  memberships.
+- **Resource**: a protected thing (management plane, data, backup, network,
+  application). `protection: required` opts it into the invariant.
+  `admin_groups` lists groups whose members are legitimate for the resource
+  and are skipped by evaluation.
+- **Control**: a defensive control with a `class` (identity, endpoint,
+  network, cloud_permission, workflow, recovery), a `kind` (evaluator
+  semantics), and free-form `state`.
+- **Edge**: directed reachability from a principal to a principal or
+  resource, `via` a mechanism, `requires` a list of control ids, optional
+  `workload` label for kind-specific logic.
+
+## Evaluation semantics
+
+Deterministic; the same inputs always produce the same report.
+
+1. A control kind function answers: is this control **effective** for this
+   principal on this edge? Core kinds:
+   - `mfa_requirement`: effective iff `enforced` and the principal is not in
+     `exceptions`.
+   - `policy_active`: effective iff `active`.
+   - `edr_policy`: effective iff `active` and the edge workload is not in
+     `exclusions`.
+   - `group_restriction`: effective iff `default_deny` and the principal is
+     in no `allowed_groups` entry (`*` disables).
+2. An **edge is blocked** when at least one required control is effective.
+   An edge with no required controls is never blocked.
+3. An **open path** is a simple path whose edges are all unblocked.
+4. **Invariant v0 (protected_resources)**: for every resource with
+   `protection: required`, no open path may exist from any principal outside
+   its `admin_groups`. Each such path is one violation.
+
+Unknown control kinds are errors, not silent passes.
+
+## scme: forward mutation
+
+- `model.py` loads/validates/clones environments. Purely functional:
+  mutations and evaluation never modify the input.
+- `modules/` is the plugin surface: `register_kind` and `register_op`
+  populate `EFFECTIVE_FOR` and `MUTATION_OPS`. The core pack registers the
+  four kinds above and the ops `disable`, `add_exception`, `add_exclusion`,
+  `expand_groups`, `set_state`.
+- `mutations.py` applies a mutation list to a cloned environment.
+- `evaluator.py` implements the semantics above. With a baseline supplied,
+  violations also report `weakened_controls`: controls that were effective in
+  the baseline and are ineffective now.
+- `minimize.py` is delta debugging over mutation sets: drop any mutation
+  whose removal keeps at least one violation. Result is inclusion-minimal for
+  "some violation", not per-violation, and not necessarily minimum
+  cardinality.
+- `essential.py` disables each control alone and counts violations.
+  Load-bearing means the count rises. Individually redundant controls are
+  those whose partner still guards the path.
+
+## sdg: backward reconstruction
+
+- `events.py` defines `ChangeEvent` and the JSONL adapter. The adapter
+  contract for future sources (Entra audit logs, Group Policy, firewall
+  diffs): yield `ChangeEvent` objects; ordering is normalized to `(ts, id)`.
+- `replay.py` applies events to a cloned baseline and evaluates every
+  version. v0 events target controls only (`control:<id>`, operations
+  create/update/delete).
+- `genealogy.py` answers three distinct questions:
+  - first break: earliest dirty version.
+  - joint causes: minimal subsets of pre-break changes that are individually
+    clean on the baseline but violate together (small-subset enumeration,
+    capped at size 3).
+  - minimal revert set: smallest set of reverts (each target control restored
+    to its baseline state) that cleans the first-break environment, verified
+    by re-evaluation.
+- `evaluate.py` is sdg's own implementation of the semantics. Deliberate
+  duplication; the conformance cases keep the two in line.
+
+## CLI contract
+
+Both CLIs: argparse, stdlib only, `--json` for machine-readable output.
+
+Exit codes: `0` clean/informational, `1` violations found, `2` usage or
+parse error. `scme check` returns 1 on baseline violations so CI can gate on
+it. `sdg replay` returns 1 when any version is dirty; `sdg blame` returns 1
+when a break exists; `sdg restore-plan` returns 0 when verification is clean.
+
+## Conformance
+
+`schema/conformance/v0/evaluator-cases.json` holds environment snapshots and
+their expected violation counts. Both test suites execute every case, so a
+semantic change in one package fails the other's suite until both are
+updated. The file is generated from the scme engine; regenerate it rather
+than editing it by hand.
