@@ -10,13 +10,15 @@ Two-package research lab. `scme` (Security Control Mutation Engine) and `sdg`
   the conformance cases in `schema/conformance/`. Both test suites run those
   cases. If you change evaluator semantics, change them in both packages and
   update the conformance cases in the same commit.
-- **Zero runtime dependencies.** Core code is stdlib only (Python 3.11+).
-  Dev deps are pytest and ruff. Add a runtime dep only with a reason in an ADR.
+- **Zero runtime dependencies (core).** Core code is stdlib only (Python 3.11+).
+  Dev deps are pytest and ruff. The one optional extra is pyyaml for YAML input
+  (adr/0009). Add a runtime dep only with a reason in an ADR.
 - **Determinism everywhere.** Stable ordering (file order, then `ts` then `id`
   for events), no randomness, no clocks in logic. Reports must be diffable.
 - **Purity.** Mutations and event replay return new environments; the input
   environment is never mutated in place.
-- Fixtures are JSON, not YAML. The schema is the only file format contract.
+- Fixtures are JSON. The schema is the file format contract; scme also reads
+  optional YAML input (adr/0009), which loads to the same JSON-defined IR.
 - **Tenant test data never enters git** (adr/0006). Fetches land in
   `.tenant-data/` (gitignored); tokens cache in `~/.cache/posture-lab/`
   (0600, outside the repo). Tests run against injected fakes only. Reports

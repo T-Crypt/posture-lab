@@ -12,44 +12,34 @@ perturb the state of an organization's defensive controls.
   invariant, and name the smallest set of individually benign changes that
   created the exposure.
 
-The tracks live in one repo and share no code. Neither package imports the
+The tracks live in one repo and share no code; neither package imports the
 other. Their contract is the JSON Schema in `schema/` plus the conformance
-cases in `schema/conformance/`, which both test suites execute. Rationale:
+cases in `schema/conformance/`, which both test suites execute.
+`scripts/drift_bridge.py` bridges them: it replays sdg's reconstructed drift as
+scme mutations, so mutation analysis can run over real drift without either
+package depending on the other. Rationale:
 `docs/adr/0001-two-independent-tracks.md`.
+
+Status: v0 working research slice. Python 3.11+, stdlib-only core; the one
+optional extra is pyyaml for YAML input (adr/0009). What is done and what is
+next: `docs/roadmap.md`.
 
 ## Quickstart
 
-Python 3.11 or newer. Zero runtime dependencies. Nothing to install for the
-tests:
+Run both test suites from the repo root; nothing to install:
 
     python3 -m pytest
 
-Run the engines against the bundled examples:
+Try the engines against the bundled examples:
 
     PYTHONPATH=scme/src python3 -m scme check scme/examples/baseline.env.json
     PYTHONPATH=scme/src python3 -m scme mutate --env scme/examples/baseline.env.json --mutations scme/examples/mutations.json
-    PYTHONPATH=scme/src python3 -m scme essential scme/examples/baseline.env.json
-    PYTHONPATH=scme/src python3 -m scme minimize scme/examples/baseline.env.json
-    PYTHONPATH=scme/src python3 -m scme pairs scme/examples/membership.env.json --mutations scme/examples/membership.mutations.json
-    PYTHONPATH=scme/src python3 -m scme invariants scme/examples/invariants.env.json
-
-    PYTHONPATH=sdg/src python3 -m sdg replay --env sdg/examples/baseline.env.json --events sdg/examples/audit.jsonl
     PYTHONPATH=sdg/src python3 -m sdg blame --env sdg/examples/baseline.env.json --events sdg/examples/audit.jsonl
-    PYTHONPATH=sdg/src python3 -m sdg restore-plan --env sdg/examples/baseline.env.json --events sdg/examples/audit.jsonl
 
-Real tenant testing (device-code login, read-only fetches; data lands in
-gitignored `.tenant-data/`, tokens in `~/.cache/posture-lab/`, adr/0006):
-
-    PYTHONPATH=sdg/src python3 -m sdg entra-login
-    PYTHONPATH=sdg/src python3 -m sdg entra-fetch-audit --days 30 --out .tenant-data/audit-real.json
-    PYTHONPATH=sdg/src python3 -m sdg entra-fetch-ca --out .tenant-data/ca-real.json
-    PYTHONPATH=sdg/src python3 -m sdg entra-fetch-group-members --ca .tenant-data/ca-real.json --out .tenant-data/group-members-real.json
-    PYTHONPATH=sdg/src python3 -m sdg entra-import --input .tenant-data/audit-real.json --out .tenant-data/events-real.jsonl
-    PYTHONPATH=sdg/src python3 -m sdg entra-build-baseline --ca .tenant-data/ca-real.json --group-members .tenant-data/group-members-real.json --out .tenant-data/baseline-real.json
-
-The built baseline models Conditional Access scope as guarded edges
-(adr/0007), so `replay` and `blame` over the fetched history evaluate real
-CA drift instead of running clean by construction.
+`--help` on either CLI lists its full command set. sdg can also fetch a real
+tenant read-only (device-code login; data lands in gitignored `.tenant-data/`,
+adr/0006): `entra-login`, `entra-fetch-audit`, `entra-fetch-ca`,
+`entra-fetch-group-members`, `entra-import`, `entra-build-baseline`.
 
 Install a package editable when you want the `scme` / `sdg` commands on PATH:
 
@@ -59,19 +49,20 @@ Install a package editable when you want the `scme` / `sdg` commands on PATH:
 ## Layout
 
     schema/                      IR JSON Schema and cross-track conformance cases
-    scripts/                     conformance case generator
+    scripts/                     conformance generator, cross-track drift bridge
     scme/                        Security Control Mutation Engine (src, tests, examples)
     sdg/                         Security Drift Genealogy (src, tests, examples)
     docs/vision.md               the six candidate projects and what we build first
     docs/architecture.md         IR semantics, evaluator rules, registries, CLI contract
-    docs/roadmap.md              next steps per track
+    docs/roadmap.md              what is done and what is next, per track
     docs/adr/                    decision records
 
 ## Where things go
 
 - New mutation operators or control kinds: `scme/src/scme/modules/`. The
   registries there are the plugin surface; see the module docstring.
-- New audit-log adapters: `sdg/src/sdg/`, one module per source. The adapter
-  contract is "yield ChangeEvent objects"; see `sdg/src/sdg/events.py`.
-- Contract changes: edit `schema/`, then both test suites. The conformance
+- New audit-log adapters: `sdg/src/sdg/adapters/`, one module per source. The
+  adapter contract is "yield ChangeEvent objects"; see `sdg/src/sdg/events.py`.
+- Contract changes: edit `schema/`, regenerate the conformance cases with
+  `scripts/generate_conformance.py`, and run both test suites. The conformance
   cases are the alignment mechanism between the tracks, not copy-paste.

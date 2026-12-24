@@ -37,6 +37,10 @@ Deterministic; the same inputs always produce the same report.
    - `mfa_requirement`: effective iff `enforced` and the principal is not in
      `exceptions`.
    - `policy_active`: effective iff `active`.
+   - `conditional_access`: effective iff `active`; `exclude_users` /
+     `exclude_groups` win, an empty include list means every principal,
+     otherwise the principal must be an included user or a member of an
+     included group (Entra CA modeling, adr/0007).
    - `edr_policy`: effective iff `active` and the edge workload is not in
      `exclusions`.
    - `group_restriction`: effective iff `default_deny` and the principal is
