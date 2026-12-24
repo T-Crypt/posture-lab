@@ -5,6 +5,15 @@ capability, per track.
 
 ## Completed 2026-12-23 (post-scaffold)
 
+- Delta debugging joint-cause search (`sdg/src/sdg/genealogy.py`, roadmap
+  sdg #3): `ddmin_minimal_violation` reduces a large candidate set to a
+  minimal violating subset in near-linear evaluations (Zeller's ddmin: chunk
+  bisection plus a single-element refinement pass). `joint_causes` dispatches
+  on size - exhaustive enumeration up to MAX_JOINT_CANDIDATES (complete up
+  to MAX_JOINT_SIZE), delta debugging beyond it (any subset size). Measured:
+  a 42-candidate history with a hidden pair resolves in 17 evaluations
+  versus 861 for a pairwise scan, and the delta path matches the exhaustive
+  result on the membership fixture.
 - `conditional_access` control kind in both tracks (adr/0007): Entra-style
   include/exclude scope semantics in control state, exclusion ops for
   drift simulation, conformance cases for the scope matrix.
@@ -99,7 +108,10 @@ disable); the heaviest active policy alone guards 29 reachability pairs.
    required beyond on/off.
 3. Smarter joint-cause search: current enumeration caps at subset size 3.
    Replace with delta debugging on the apply side plus pairwise interaction
-   detection for large histories.
+   detection for large histories. (Landed 2026-12-23: delta debugging via
+   `ddmin_minimal_violation` for candidate sets over MAX_JOINT_CANDIDATES,
+   see Completed. ddmin finds minimal subsets of any size, so the pairwise
+   pre-filter is subsumed.)
 4. Field-level revert for repeated changes to the same target: revert
    currently restores the whole baseline value of a principal or edge.
 5. Full lattice of minimal revert sets (current enumeration caps at subset

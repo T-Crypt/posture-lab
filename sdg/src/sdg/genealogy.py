@@ -4,9 +4,10 @@ Computations answer distinct questions:
 
 - first break: the earliest version whose evaluation is dirty.
 - joint causes: minimal subsets of candidate changes that are individually
-  benign (each alone on the baseline is clean) but violate together. Found by
-  enumerating small subsets of candidates applied to the baseline; the subset
-  cap (MAX_JOINT_SIZE) bounds the search, smarter search is roadmap.
+  benign (each alone on the baseline is clean) but violate together. Small
+  candidate sets are enumerated exhaustively; large sets use delta debugging
+  (ddmin, roadmap sdg #3), which finds minimal violating subsets of any size
+  in near-linear evaluations instead of O(C(n, k)).
 - minimal revert set: the smallest set of reverts (each event's target
   restored to its baseline state) that cleans the first-break environment.
   Inclusion-minimal, found by delta debugging in order. Targets can be
@@ -20,6 +21,7 @@ Computations answer distinct questions:
 from __future__ import annotations
 
 import copy
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from itertools import combinations
 from typing import Any
@@ -172,12 +174,71 @@ def revert_all(env: SecurityEnvironment, events: list[ChangeEvent], baseline: Se
     return out
 
 
-def joint_causes(baseline: SecurityEnvironment, candidates: list[ChangeEvent]) -> list[list[ChangeEvent]]:
-    """Minimal subsets of candidates that violate together on a clean baseline."""
+def _split_indices(indices: list[int], n: int) -> list[list[int]]:
+    """Split a list of indices into n contiguous chunks (ddmin granularity)."""
+    size = (len(indices) + n - 1) // n
+    return [indices[i : i + size] for i in range(0, len(indices), size)]
+
+
+def ddmin_minimal_violation(
+    candidates: list[Any],
+    violates: Callable[[list[Any]], bool],
+    indices: list[int] | None = None,
+) -> list[int] | None:
+    """Delta-debugging reduction to one minimal violating subset.
+
+    `violates` decides the predicate over a subset of `candidates`; `indices`
+    (default: every candidate) must violate as a whole. Returns a minimal
+    subset of candidate indices that violates, or None if the input does not
+    violate.
+
+    Zeller's ddmin: bisect the set into chunks, test each chunk and each
+    complement, and widen the granularity when neither reduces. A final
+    single-element pass guarantees the result is inclusion-minimal. Finds the
+    subset in near-linear evaluations where exhaustive enumeration is
+    O(C(n, k)) (roadmap sdg #3).
+    """
+    working = list(indices) if indices is not None else list(range(len(candidates)))
+    if not violates([candidates[i] for i in working]):
+        return None
+    n = 2
+    while len(working) > 1:
+        chunks = _split_indices(working, n)
+        reduced = False
+        for chunk in chunks:
+            if violates([candidates[i] for i in chunk]):
+                working, n, reduced = list(chunk), 2, True
+                break
+        if not reduced:
+            chunk_sets = [set(c) for c in chunks]
+            for chunk, chunk_set in zip(chunks, chunk_sets):
+                complement = [i for i in working if i not in chunk_set]
+                if violates([candidates[i] for i in complement]):
+                    working, n, reduced = complement, 2, True
+                    break
+        if not reduced:
+            if n >= len(working):
+                break
+            n = min(n * 2, len(working))
+    # inclusion-minimality: drop any single index whose removal keeps the violation
+    changed = True
+    while changed and len(working) > 1:
+        changed = False
+        for i in list(working):
+            trial = [j for j in working if j != i]
+            if violates([candidates[j] for j in trial]):
+                working, changed = trial, True
+                break
+    return working
+
+
+def _joint_causes_exhaustive(
+    baseline: SecurityEnvironment, candidates: list[ChangeEvent]
+) -> list[list[ChangeEvent]]:
+    """All inclusion-minimal violating subsets, enumerated up to MAX_JOINT_SIZE."""
     n = len(candidates)
-    max_size = MAX_JOINT_SIZE if n <= MAX_JOINT_CANDIDATES else 2
     violating: list[tuple[int, ...]] = []
-    for size in range(1, max_size + 1):
+    for size in range(1, MAX_JOINT_SIZE + 1):
         for combo in combinations(range(n), size):
             if evaluate(_apply_all(baseline, [candidates[i] for i in combo])):
                 violating.append(combo)
@@ -188,6 +249,59 @@ def joint_causes(baseline: SecurityEnvironment, candidates: list[ChangeEvent]) -
         if not any(sets[other] < sets[combo] for other in violating if other != combo)
     ]
     return [[candidates[i] for i in combo] for combo in minimal]
+
+
+def _joint_causes_delta(
+    baseline: SecurityEnvironment, candidates: list[ChangeEvent]
+) -> list[list[ChangeEvent]]:
+    """Scalable joint-cause search via delta debugging (roadmap sdg #3).
+
+    Used when the candidate set is too large for combinatorial enumeration.
+    Bisects to a minimal violating subset, then surfaces alternative minimal
+    subsets by excluding one member of the primary at a time. For monotonic
+    predicates - the common case, where adding changes does not clear a
+    violation - these match what the exhaustive path would enumerate.
+    """
+
+    def violates(subset: list[ChangeEvent]) -> bool:
+        return bool(evaluate(_apply_all(baseline, subset)))
+
+    found: list[frozenset[int]] = []
+    primary = ddmin_minimal_violation(candidates, violates)
+    if primary is not None:
+        found.append(frozenset(primary))
+
+    # Alternative minimal subsets: a different minimal set avoids at least one
+    # member of the primary, so re-run ddmin with that member excluded.
+    if primary:
+        for i in primary:
+            remaining = [j for j in range(len(candidates)) if j != i]
+            alt = ddmin_minimal_violation(candidates, violates, indices=remaining)
+            if alt is not None:
+                candidate_set = frozenset(alt)
+                if candidate_set not in found and not any(
+                    candidate_set < existing for existing in found
+                ):
+                    found.append(candidate_set)
+
+    minimal = [
+        combo for combo in found if not any(other < combo for other in found if other != combo)
+    ]
+    return [[candidates[i] for i in sorted(combo)] for combo in minimal]
+
+
+def joint_causes(baseline: SecurityEnvironment, candidates: list[ChangeEvent]) -> list[list[ChangeEvent]]:
+    """Minimal subsets of candidates that violate together on a clean baseline.
+
+    Small candidate sets (up to MAX_JOINT_CANDIDATES) are enumerated
+    exhaustively, which is complete up to MAX_JOINT_SIZE and finds every
+    minimal subset. Larger sets fall back to delta debugging, which finds
+    minimal violating subsets of any size in near-linear evaluations instead
+    of O(C(n, k)) (roadmap sdg #3).
+    """
+    if len(candidates) > MAX_JOINT_CANDIDATES:
+        return _joint_causes_delta(baseline, candidates)
+    return _joint_causes_exhaustive(baseline, candidates)
 
 
 def individually_benign(baseline: SecurityEnvironment, candidates: list[ChangeEvent]) -> dict[str, int]:

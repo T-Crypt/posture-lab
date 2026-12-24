@@ -3,8 +3,16 @@
 import json
 from pathlib import Path
 
-from sdg.events import load_jsonl
-from sdg.genealogy import analyze, find_first_break, joint_causes
+from sdg.events import ChangeEvent, load_jsonl
+from sdg.genealogy import (
+    MAX_JOINT_CANDIDATES,
+    _joint_causes_delta,
+    _joint_causes_exhaustive,
+    analyze,
+    ddmin_minimal_violation,
+    find_first_break,
+    joint_causes,
+)
 from sdg.model import SecurityEnvironment
 from sdg.replay import replay
 
@@ -102,3 +110,71 @@ def test_conformance_cases_hold_for_sdg_evaluator():
             ]
             assert match, f"{case['name']}: no violation for {expected}"
             assert match[0]["path"] == expected["path"], case["name"]
+
+
+# --- delta debugging joint-cause search (roadmap sdg #3) ---
+
+
+def test_ddmin_finds_a_minimal_violating_subset():
+    # A hidden interaction: the predicate violates only when both index 5 and
+    # index 40 are present. ddmin must reduce the full set to exactly that pair.
+    candidates = list(range(200))
+    calls = {"n": 0}
+
+    def violates(subset):
+        calls["n"] += 1
+        return 5 in subset and 40 in subset
+
+    result = ddmin_minimal_violation(candidates, violates)
+    assert set(result) == {5, 40}
+    # Near-linear: far below the C(200, 2) = 19900 a pairwise scan would cost.
+    assert calls["n"] < 2000
+
+
+def test_ddmin_returns_none_when_the_input_does_not_violate():
+    candidates = list(range(10))
+    # The predicate needs an element that is not in the candidate set.
+    assert ddmin_minimal_violation(candidates, lambda subset: 999 in subset) is None
+
+
+def test_delta_path_matches_exhaustive_on_the_membership_fixture():
+    env = SecurityEnvironment.load(EXAMPLES / "membership.env.json")
+    versions = replay(env, load_jsonl(EXAMPLES / "audit-membership.jsonl"))
+    first_break = find_first_break(versions)
+    candidates = [
+        versions[i].event for i in range(1, first_break.index + 1) if versions[i].event is not None
+    ]
+    exhaustive = [[c.id for c in group] for group in _joint_causes_exhaustive(env, candidates)]
+    delta = [[c.id for c in group] for group in _joint_causes_delta(env, candidates)]
+    assert delta == exhaustive == [["ch-m1", "ch-m2"]]
+
+
+def _noise_scenario():
+    """40 individually-benign noise events ahead of the real breaking pair."""
+    env = SecurityEnvironment.load(EXAMPLES / "membership.env.json")
+    real = load_jsonl(EXAMPLES / "audit-membership.jsonl")
+    noise = [
+        ChangeEvent(
+            id=f"noise-{i:02d}",
+            ts=f"2026-11-01T00:{i:02d}:00Z",
+            actor="sync",
+            source="test",
+            target="principal:temp-intern",
+            operation="add_group",
+            state_after={"group": f"inert-group-{i}"},
+        )
+        for i in range(40)
+    ]
+    return env, replay(env, noise + real)
+
+
+def test_joint_causes_routes_large_candidate_sets_to_delta_debugging():
+    env, versions = _noise_scenario()
+    first_break = find_first_break(versions)
+    candidates = [
+        versions[i].event for i in range(1, first_break.index + 1) if versions[i].event is not None
+    ]
+    assert len(candidates) > MAX_JOINT_CANDIDATES  # confirms the delta path is taken
+    result = [[c.id for c in group] for group in joint_causes(env, candidates)]
+    # The hidden interaction survives 40 benign distractors.
+    assert result == [["ch-m1", "ch-m2"]]
