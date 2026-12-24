@@ -7,7 +7,9 @@ source-agnostic. Ordering contract: events are sorted by (ts, id), so an
 adapter may emit them in any order.
 
 Targets come in three kinds (adr/0004): "control:<id>", "principal:<id>",
-and "edge:<id>". Event shape:
+and "edge:<id>". A fourth kind, "audit:<id>", is the passthrough used by
+source adapters (adr/0005): it records an administrative change on the
+timeline without touching anything the evaluator reads. Event shape:
 
     {"id": "ch-001", "ts": "2026-11-02T10:00:00Z", "actor": "admin-a",
      "source": "entra-audit", "target": "control:ca-mfa",
@@ -25,6 +27,8 @@ Operations and state_after shapes per target kind:
 - edge: create (state_after = {"from": ..., "to": ..., "via": ...,
   "requires": [...], "workload": ...}; the event target supplies the edge id)
   / delete.
+- audit: record (state_after = the recorded payload: activity, category,
+  initiator, targets). Replay applies it as a no-op; reverts are no-ops.
 """
 
 from __future__ import annotations
@@ -34,11 +38,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-TARGET_KINDS = ("control", "principal", "edge")
+TARGET_KINDS = ("control", "principal", "edge", "audit")
 TARGET_OPERATIONS = {
     "control": ("create", "update", "delete"),
     "principal": ("add_group", "remove_group", "update"),
     "edge": ("create", "delete"),
+    "audit": ("record",),
 }
 REQUIRED_FIELDS = ("id", "ts", "actor", "target", "operation")
 

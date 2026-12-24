@@ -38,8 +38,11 @@ package directory, console commands `scme` and `sdg`.
   target kinds and operations in `events.py` and dispatches in `replay.py`.
   Keep both tracks' target semantics identical.
 - Invariant: new function in the evaluator plus a conformance case.
-- Audit-log adapter (sdg): new module under `sdg/src/sdg/`, must emit
-  `ChangeEvent` objects; replay and genealogy stay source-agnostic.
+- Audit-log adapter (sdg): new module under `sdg/src/sdg/adapters/`, must
+  emit `ChangeEvent` objects; replay and genealogy stay source-agnostic.
+  Cite the verified documentation sources (URL plus retrieval date) in the
+  module docstring; build data shapes from current public docs, never from
+  memory.
 - Environment fixtures: `*/examples/`. Keep them small enough to read in one
   sitting and to assert exact violation counts on.
 - Conformance cases: regenerate with

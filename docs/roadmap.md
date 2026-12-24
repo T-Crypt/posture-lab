@@ -5,6 +5,12 @@ capability, per track.
 
 ## Completed 2026-12-23 (post-scaffold)
 
+- Microsoft Entra audit adapter (`sdg/src/sdg/adapters/entra.py`,
+  `sdg entra-import`), built from current public documentation (adr/0005):
+  group membership and Conditional Access policy activities map onto
+  principal and control events; everything else passthroughs onto the
+  timeline; failed entries skipped; optional baseline awareness with
+  cold-start downgrades.
 - Principal and edge as first-class mutation/event targets in both tracks
   (adr/0004): group membership changes and reachability changes, revalidation
   after every change, conformance cases for both stories.
@@ -35,21 +41,24 @@ capability, per track.
 
 ## sdg (Security Drift Genealogy)
 
-1. Real audit-log adapters: Microsoft Entra audit logs first, then Group
-   Policy reports and firewall config diffs. Each adapter emits ChangeEvent;
-   replay and genealogy stay source-agnostic. Target kinds now exist for the
-   three common drift shapes (adr/0004): control state, group claims, new
-   paths.
-2. Smarter joint-cause search: current enumeration caps at subset size 3.
+1. More audit-log adapters: Group Policy reports and firewall config diffs,
+   same contract as the Entra adapter (yield ChangeEvent objects; cite the
+   verified doc sources in the module docstring). Also a tenant export
+   builder that turns current Entra state (CA policies, group memberships)
+   into a baseline IR, which removes the cold-start need for downgrades.
+2. Full Conditional Access policy kind: replace the on/off projection with a
+   kind that evaluates conditions and grant controls, so genealogy can say
+   what a policy required, not just that it flipped.
+3. Smarter joint-cause search: current enumeration caps at subset size 3.
    Replace with delta debugging on the apply side plus pairwise interaction
    detection for large histories.
-3. Field-level revert for repeated changes to the same target: revert
+4. Field-level revert for repeated changes to the same target: revert
    currently restores the whole baseline value of a principal or edge.
-4. Full lattice of minimal revert sets (current enumeration caps at subset
+5. Full lattice of minimal revert sets (current enumeration caps at subset
    size 2 over candidates).
-5. Temporal relationship graph: associate changes with identities, systems,
+6. Temporal relationship graph: associate changes with identities, systems,
    and permissions across sources, not just target state.
-6. Store replayed versions so blame can run against arbitrary historical
+7. Store replayed versions so blame can run against arbitrary historical
    windows, not only from a baseline.
 
 ## Cross-track

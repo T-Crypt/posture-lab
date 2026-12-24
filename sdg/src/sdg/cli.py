@@ -4,6 +4,8 @@ Commands:
     sdg replay --env <env> --events <events>          timeline with per-version status
     sdg blame --env <env> --events <events>           first break, joint causes, restore
     sdg restore-plan --env <env> --events <events>    revert steps plus verification
+    sdg entra-import --input <export> [--baseline <env>] [--out <events>]
+                                                       convert Entra audit exports to events
 
 Exit codes: 0 clean/informational, 1 violations found, 2 error.
 replay: 1 when any version is dirty. blame: 1 when a break is found.
@@ -15,10 +17,12 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from pathlib import Path
 from typing import Any
 
 from sdg import __version__
-from sdg.events import EventError, load_jsonl
+from sdg.adapters.entra import adapt_export
+from sdg.events import ChangeEvent, EventError, load_jsonl
 from sdg.genealogy import analyze
 from sdg.model import DriftError, SecurityEnvironment
 from sdg.replay import ReplayError, replay
@@ -42,6 +46,19 @@ def build_parser() -> argparse.ArgumentParser:
         p.add_argument("--events", required=True, help="path to a JSONL event file")
         p.add_argument("--json", action="store_true", help="machine-readable output")
         p.set_defaults(func=func)
+
+    p_import = sub.add_parser(
+        "entra-import",
+        help="convert a Microsoft Entra audit export into normalized events",
+    )
+    p_import.add_argument("--input", required=True, help="Graph response JSON or JSONL audit entries")
+    p_import.add_argument(
+        "--baseline",
+        help="optional SecurityEnvironment JSON; targets missing from it are downgraded to passthrough",
+    )
+    p_import.add_argument("--out", help="write events here as JSONL; otherwise events go to stdout")
+    p_import.add_argument("--json", action="store_true", help="machine-readable summary")
+    p_import.set_defaults(func=_cmd_entra_import)
 
     return parser
 
@@ -176,6 +193,77 @@ def _alternative_lines(blame, chosen_ids: str) -> str:
             continue
         alts.append("revert " + " + ".join(sorted(ids)))
     return " | ".join(alts)
+
+
+def _cmd_entra_import(args: argparse.Namespace) -> int:
+    baseline = SecurityEnvironment.load(args.baseline) if args.baseline else None
+    result = adapt_export(args.input, baseline)
+
+    lines = [_event_dict_line(event) for event in result.events]
+    if args.out:
+        Path(args.out).write_text("\n".join(lines) + "\n", encoding="utf-8")
+        summary_stream = sys.stdout
+        wrote = f"wrote: {args.out} ({len(result.events)} events)"
+    else:
+        summary_stream = sys.stderr
+        wrote = None
+        for line in lines:
+            print(line)
+
+    stats = result.stats
+    summary_stream.write(_import_summary(args.input, stats, wrote, as_json=args.json))
+    summary_stream.write("\n")
+    return 0
+
+
+def _event_dict(event: ChangeEvent) -> dict[str, Any]:
+    out: dict[str, Any] = {
+        "id": event.id,
+        "ts": event.ts,
+        "actor": event.actor,
+        "source": event.source,
+        "target": event.target,
+        "operation": event.operation,
+    }
+    if event.state_after is not None:
+        out["state_after"] = event.state_after
+    if event.state_before is not None:
+        out["state_before"] = event.state_before
+    if event.note:
+        out["note"] = event.note
+    return out
+
+
+def _event_dict_line(event: ChangeEvent) -> str:
+    return json.dumps(_event_dict(event))
+
+
+def _import_summary(path: str, stats: dict[str, int], wrote: str | None, as_json: bool) -> str:
+    payload: dict[str, Any] = {"input": path, **stats}
+    if wrote:
+        payload["wrote"] = wrote
+    if as_json:
+        return json.dumps(payload, indent=2)
+    mapped_group = stats.get("mapped_group_membership", 0)
+    mapped_ca = stats.get("mapped_ca_control", 0)
+    passthrough = stats.get("passthrough", 0)
+    skipped = stats.get("skipped_failed", 0)
+    downgraded = stats.get("downgraded_update_to_create", 0) + stats.get(
+        "downgraded_create_to_update", 0
+    )
+    lines = [
+        (
+            f"entries: {stats.get('total_entries', 0)} | "
+            f"mapped: group membership {mapped_group}, CA control {mapped_ca} | "
+            f"passthrough: {passthrough} | skipped failed: {skipped} | downgraded: {downgraded}"
+        )
+    ]
+    reasons = {key: count for key, count in stats.items() if key.startswith("passthrough_") and count}
+    for key, count in sorted(reasons.items()):
+        lines.append(f"  {key}: {count}")
+    if wrote:
+        lines.append(wrote)
+    return "\n".join(lines)
 
 
 def _compact(value: Any) -> str:

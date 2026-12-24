@@ -13,16 +13,19 @@ Events target controls (`control:<id>`), principals (`principal:<id>`, group
 membership), and edges (`edge:<id>`, reachability). See
 `../docs/adr/0004-people-and-reachability-targets.md`.
 
-v0 input is JSONL change events. Adapter modules for Entra audit logs,
-Group Policy reports, and firewall config diffs are roadmap
+v0 input is JSONL change events, or a Microsoft Entra audit export converted
+with `sdg entra-import` (Graph response JSON or JSONL; see
+`../docs/adr/0005-entra-adapter-and-passthrough.md` for the verified schema
+sources and the mapping). Group Policy and firewall adapters are roadmap
 (`../docs/roadmap.md`); the adapter contract is "yield ChangeEvent
-objects", documented in `src/sdg/events.py`.
+objects", documented in `src/sdg/events.py` and `src/sdg/adapters/`.
 
 ## Usage
 
     python3 -m sdg replay --env <env.json> --events <events.jsonl>
     python3 -m sdg blame --env <env.json> --events <events.jsonl>
     python3 -m sdg restore-plan --env <env.json> --events <events.jsonl>
+    python3 -m sdg entra-import --input <export.json> [--baseline <env.json>] --out <events.jsonl>
 
 Add `--json` to any command. Exit codes: 0 clean/informational, 1 violations
 found, 2 error.
@@ -38,6 +41,10 @@ Without installing: prefix with `PYTHONPATH=src`. After
 - `examples/membership.env.json` + `examples/audit-membership.jsonl`:
   people and reachability drift. An HR-synced group membership completes a
   breaking pair, and a later unguarded migration edge worsens it.
+- `examples/entra-export.json` + `examples/entra-lab.env.json`: a Graph
+  audit export (CA policy lifecycle, group membership, failed and unmapped
+  entries). `entra-import` converts it, `replay` shows the CA policy being
+  disabled as the first break, `blame` names the restore.
 
 This package is independent of `scme`: same IR contract (`../schema/`),
 same evaluator semantics, no shared code. See

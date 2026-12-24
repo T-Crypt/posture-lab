@@ -78,8 +78,11 @@ Unknown control kinds are errors, not silent passes.
   contract for future sources (Entra audit logs, Group Policy, firewall
   diffs): yield `ChangeEvent` objects; ordering is normalized to `(ts, id)`.
 - Event targets are `control:<id>`, `principal:<id>`, or `edge:<id>`
-  (adr/0004). Operations per kind: control create/update/delete; principal
-  add_group/remove_group/update; edge create/delete.
+  (adr/0004), plus the `audit:<id>` passthrough kind for source adapters
+  (adr/0005): recorded on the timeline, never evaluated, never reverted.
+- Source adapters live in `sdg/src/sdg/adapters/`. The Entra adapter
+  (`adapters/entra.py`) converts Graph audit exports into events; its module
+  docstring cites the verified documentation sources. CLI: `sdg entra-import`.
 - `replay.py` applies events to a cloned baseline, revalidates after every
   event, and evaluates every version.
 - `genealogy.py` answers four distinct questions:

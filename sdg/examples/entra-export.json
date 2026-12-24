@@ -1,0 +1,271 @@
+{
+  "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#auditLogs/directoryaudits",
+  "value": [
+    {
+      "id": "ent-0001",
+      "category": "Policy",
+      "correlationId": "corr-ent-0001",
+      "result": "success",
+      "resultReason": "OK",
+      "activityDisplayName": "Add Conditional Access policy",
+      "activityDateTime": "2026-12-04T08:00:00Z",
+      "loggedByService": "Core Directory",
+      "operationType": "Add",
+      "initiatedBy": {
+        "user": {
+          "id": "u-admin",
+          "displayName": "Admin A",
+          "userPrincipalName": "admin-a@contoso.com",
+          "ipAddress": "10.0.0.5"
+        },
+        "app": null
+      },
+      "targetResources": [
+        {
+          "id": "p-ca1",
+          "displayName": "Require MFA for admin portals",
+          "Type": "Policy",
+          "modifiedProperties": [
+            {
+              "displayName": "Policy",
+              "oldValue": null,
+              "newValue": "{\"id\": \"p-ca1\", \"displayName\": \"Require MFA for admin portals\", \"state\": \"enabled\", \"conditions\": {\"users\": {\"includeUsers\": [\"All\"], \"includeGroups\": []}}, \"grantControls\": {\"builtInControls\": [\"mfa\"], \"operator\": \"OR\"}}"
+            }
+          ]
+        }
+      ],
+      "additionalDetails": []
+    },
+    {
+      "id": "ent-0002",
+      "category": "GroupManagement",
+      "correlationId": "corr-ent-0002",
+      "result": "success",
+      "resultReason": "OK",
+      "activityDisplayName": "Add member to group",
+      "activityDateTime": "2026-12-05T10:00:00Z",
+      "loggedByService": "Core Directory",
+      "operationType": "Add",
+      "initiatedBy": {
+        "user": {
+          "id": "u-admin",
+          "displayName": "Admin A",
+          "userPrincipalName": "admin-a@contoso.com",
+          "ipAddress": "10.0.0.5"
+        },
+        "app": null
+      },
+      "targetResources": [
+        {
+          "id": "g-contractors",
+          "displayName": "Contractors",
+          "Type": "Group",
+          "groupType": "unifiedGroups",
+          "modifiedProperties": []
+        },
+        {
+          "id": "u-intern",
+          "displayName": null,
+          "Type": "User",
+          "modifiedProperties": [],
+          "userPrincipalName": "intern@contoso.com"
+        }
+      ],
+      "additionalDetails": []
+    },
+    {
+      "id": "ent-0003",
+      "category": "Policy",
+      "correlationId": "corr-ent-0003",
+      "result": "success",
+      "resultReason": "OK",
+      "activityDisplayName": "Update Conditional Access policy",
+      "activityDateTime": "2026-12-06T09:00:00Z",
+      "loggedByService": "Core Directory",
+      "operationType": "Update",
+      "initiatedBy": {
+        "user": {
+          "id": "u-admin",
+          "displayName": "Admin B",
+          "userPrincipalName": "admin-b@contoso.com",
+          "ipAddress": "10.0.0.5"
+        },
+        "app": null
+      },
+      "targetResources": [
+        {
+          "id": "p-ca1",
+          "displayName": "Require MFA for admin portals",
+          "Type": "Policy",
+          "modifiedProperties": [
+            {
+              "displayName": "Policy",
+              "oldValue": "{\"id\": \"p-ca1\", \"displayName\": \"Require MFA for admin portals\", \"state\": \"enabled\", \"conditions\": {\"users\": {\"includeUsers\": [\"All\"], \"includeGroups\": []}}, \"grantControls\": {\"builtInControls\": [\"mfa\"], \"operator\": \"OR\"}}",
+              "newValue": "{\"id\": \"p-ca1\", \"displayName\": \"Require MFA for admin portals\", \"state\": \"disabled\", \"conditions\": {\"users\": {\"includeUsers\": [\"All\"], \"includeGroups\": []}}, \"grantControls\": {\"builtInControls\": [\"mfa\"], \"operator\": \"OR\"}}"
+            }
+          ]
+        }
+      ],
+      "additionalDetails": []
+    },
+    {
+      "id": "ent-0004",
+      "category": "UserManagement",
+      "correlationId": "corr-ent-0004",
+      "result": "success",
+      "resultReason": "OK",
+      "activityDisplayName": "Update user",
+      "activityDateTime": "2026-12-06T11:00:00Z",
+      "loggedByService": "Core Directory",
+      "operationType": "Update",
+      "initiatedBy": {
+        "user": {
+          "id": "u-admin",
+          "displayName": "Admin B",
+          "userPrincipalName": "admin-b@contoso.com",
+          "ipAddress": "10.0.0.5"
+        },
+        "app": null
+      },
+      "targetResources": [
+        {
+          "id": "u-intern",
+          "displayName": null,
+          "Type": "User",
+          "modifiedProperties": [],
+          "userPrincipalName": "intern@contoso.com"
+        }
+      ],
+      "additionalDetails": []
+    },
+    {
+      "id": "ent-0005",
+      "category": "GroupManagement",
+      "correlationId": "corr-ent-0005",
+      "result": "failure",
+      "resultReason": "Group not found",
+      "activityDisplayName": "Add member to group",
+      "activityDateTime": "2026-12-07T08:00:00Z",
+      "loggedByService": "Core Directory",
+      "operationType": "Add",
+      "initiatedBy": {
+        "user": {
+          "id": "u-admin",
+          "displayName": "Admin A",
+          "userPrincipalName": "admin-a@contoso.com",
+          "ipAddress": "10.0.0.5"
+        },
+        "app": null
+      },
+      "targetResources": [
+        {
+          "id": "g-ghost",
+          "displayName": "Ghost Group",
+          "Type": "Group",
+          "groupType": "unifiedGroups",
+          "modifiedProperties": []
+        },
+        {
+          "id": "u-intern",
+          "displayName": null,
+          "Type": "User",
+          "modifiedProperties": [],
+          "userPrincipalName": "intern@contoso.com"
+        }
+      ],
+      "additionalDetails": []
+    },
+    {
+      "id": "ent-0006",
+      "category": "GroupManagement",
+      "correlationId": "corr-ent-0006",
+      "result": "success",
+      "resultReason": "OK",
+      "activityDisplayName": "Add member to group",
+      "activityDateTime": "2026-12-07T09:00:00Z",
+      "loggedByService": "Core Directory",
+      "operationType": "Add",
+      "initiatedBy": {
+        "user": {
+          "id": "u-admin",
+          "displayName": "Admin A",
+          "userPrincipalName": "admin-a@contoso.com",
+          "ipAddress": "10.0.0.5"
+        },
+        "app": null
+      },
+      "targetResources": [
+        {
+          "id": "g-audit",
+          "displayName": "Audit Group",
+          "Type": "Group",
+          "groupType": "unifiedGroups",
+          "modifiedProperties": []
+        }
+      ],
+      "additionalDetails": []
+    },
+    {
+      "id": "ent-0007",
+      "category": "Policy",
+      "correlationId": "corr-ent-0007",
+      "result": "success",
+      "resultReason": "OK",
+      "activityDisplayName": "Add Conditional Access policy",
+      "activityDateTime": "2026-12-07T14:00:00Z",
+      "loggedByService": "Conditional Access",
+      "operationType": "Add",
+      "initiatedBy": {
+        "user": null,
+        "app": {
+          "id": "app-1",
+          "displayName": "CA Sync Service",
+          "appId": "ca-sync"
+        }
+      },
+      "targetResources": [
+        {
+          "id": "p-ca2",
+          "displayName": "Block legacy auth",
+          "Type": "Policy",
+          "modifiedProperties": [
+            {
+              "displayName": "Policy",
+              "oldValue": null,
+              "newValue": "{\"id\": \"p-ca2\", \"displayName\": \"Block legacy auth\", \"state\": \"disabled\", \"conditions\": {\"users\": {\"includeUsers\": [\"All\"], \"includeGroups\": []}}, \"grantControls\": {\"builtInControls\": [\"block\"], \"operator\": \"OR\"}}"
+            }
+          ]
+        }
+      ],
+      "additionalDetails": []
+    },
+    {
+      "id": "ent-0008",
+      "category": "Policy",
+      "correlationId": "corr-ent-0008",
+      "result": "success",
+      "resultReason": "OK",
+      "activityDisplayName": "Delete Conditional Access policy",
+      "activityDateTime": "2026-12-09T10:00:00Z",
+      "loggedByService": "Conditional Access",
+      "operationType": "Delete",
+      "initiatedBy": {
+        "user": null,
+        "app": {
+          "id": "app-1",
+          "displayName": "CA Sync Service",
+          "appId": "ca-sync"
+        }
+      },
+      "targetResources": [
+        {
+          "id": "p-ca2",
+          "displayName": "Block legacy auth",
+          "Type": "Policy",
+          "modifiedProperties": []
+        }
+      ],
+      "additionalDetails": []
+    }
+  ]
+}

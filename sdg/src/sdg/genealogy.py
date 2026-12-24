@@ -75,6 +75,8 @@ def _snapshot(env: SecurityEnvironment, kind: str, target: str) -> Any:
     if kind == "principal":
         principal = env.principal(target)
         return list(principal.groups) if principal is not None else None
+    if kind == "audit":
+        return "recorded"  # passthrough events have no state to snapshot
     if kind == "edge":
         edge = env.edge(target)
         if edge is None:
@@ -127,6 +129,8 @@ def _revert(env: SecurityEnvironment, event: ChangeEvent, baseline: SecurityEnvi
     """
     out = env.clone()
     kind, _, target = event.target.partition(":")
+    if kind == "audit":
+        return out  # passthrough events have nothing to revert (adr/0005)
     if kind == "control":
         base_control = baseline.control(target)
         control = out.control(target)

@@ -48,6 +48,8 @@ def apply_event(env: SecurityEnvironment, event: ChangeEvent) -> SecurityEnviron
         _apply_principal_event(out, event, target)
     elif kind == "edge":
         _apply_edge_event(out, event, target)
+    elif kind == "audit":
+        pass  # passthrough: recorded on the timeline, no state change (adr/0005)
     else:  # events.load validates targets; this guards direct API use
         raise ReplayError(f"event {event.id}: unsupported target {event.target!r}")
     out.validate()
