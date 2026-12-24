@@ -115,16 +115,22 @@ Unknown control kinds are errors, not silent passes.
   CA history. CLI: `sdg entra-build-baseline`.
 - `replay.py` applies events to a cloned baseline, revalidates after every
   event, and evaluates every version.
-- `genealogy.py` answers four distinct questions:
+- `genealogy.py` answers these questions:
   - first break: earliest dirty version.
   - joint causes: minimal subsets of pre-break changes that are individually
-    clean on the baseline but violate together (small-subset enumeration,
-    capped at size 3).
+    clean on the baseline but violate together. Exhaustive enumeration up to
+    a small candidate cap; delta debugging (ddmin) beyond it, which finds
+    minimal violating subsets of any size in near-linear evaluations.
   - minimal revert set: smallest set of reverts (each target restored to its
     baseline value) that cleans the first-break environment, verified by
     re-evaluation.
   - alternative revert sets: every other inclusion-minimal revert set, so
     the report shows the restore options, not just one.
+  - field-level revert: `minimal_field_revert` splits one event into its
+    individually revertible fields (state keys, group changes, edge
+    attributes) and returns the smallest subset whose revert to baseline
+    cleans the break, preserving the event's other changes. The restore plan
+    surfaces it as a narrower option (adr/0008, roadmap sdg #4).
 - `evaluate.py` is sdg's own implementation of the semantics. Deliberate
   duplication; the conformance cases keep the two in line.
 

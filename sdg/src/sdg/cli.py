@@ -229,6 +229,9 @@ def _cmd_blame(args: argparse.Namespace) -> int:
         alts = _alternative_lines(blame, revert_ids)
         if alts:
             lines.append(f"alternative minimal restores: {alts}")
+        narrower = _narrower_line(blame)
+        if narrower:
+            lines.append(f"  {narrower}")
     _emit(blame.to_dict(), args.json, "\n".join(lines))
     return 1
 
@@ -246,6 +249,9 @@ def _cmd_restore_plan(args: argparse.Namespace) -> int:
     verification = blame.restore["verification"]
     status = "clean" if verification["clean"] else f"dirty ({len(verification['violations'])} violations)"
     lines.append(f"verification: {status}")
+    narrower = _narrower_line(blame)
+    if narrower:
+        lines.append(narrower)
     chosen = " + ".join(s["change"] for s in blame.restore["steps"])
     alts = _alternative_lines(blame, chosen)
     if alts:
@@ -257,6 +263,20 @@ def _cmd_restore_plan(args: argparse.Namespace) -> int:
 def _step_line(step: dict[str, Any]) -> str:
     target = f"{step['target_kind']}:{step['target']}"
     return f"{target} ({step['action']}): {_compact(step['from'])} -> {_compact(step['to'])}"
+
+
+def _narrower_line(blame) -> str | None:
+    """One-line note when a single-event revert can be narrowed to a field."""
+    if blame.restore is None:
+        return None
+    narrower = blame.restore.get("narrower_field_revert")
+    if not narrower:
+        return None
+    return (
+        f"narrower field-level revert for {narrower['change']}: revert only "
+        f"{', '.join(narrower['revert_fields'])}; preserve "
+        f"{', '.join(narrower['preserved_fields'])} (a whole-target revert would lose them)"
+    )
 
 
 def _alternative_lines(blame, chosen_ids: str) -> str:

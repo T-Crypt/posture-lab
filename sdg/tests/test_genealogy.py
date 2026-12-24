@@ -3,17 +3,24 @@
 import json
 from pathlib import Path
 
+from sdg.evaluate import evaluate
 from sdg.events import ChangeEvent, load_jsonl
 from sdg.genealogy import (
+    _ABSENT,
     MAX_ALTERNATIVE_CANDIDATES,
     MAX_JOINT_CANDIDATES,
     _joint_causes_delta,
     _joint_causes_exhaustive,
+    _revert,
     alternative_revert_sets,
     analyze,
+    apply_field_reverts,
     ddmin_minimal_violation,
+    field_reverts,
     find_first_break,
     joint_causes,
+    minimal_field_revert,
+    restore_plan,
 )
 from sdg.model import SecurityEnvironment
 from sdg.replay import replay
@@ -265,3 +272,174 @@ def test_revert_lattice_delta_path_finds_size_two_at_scale():
     assert len(candidates) > MAX_ALTERNATIVE_CANDIDATES  # confirms the delta path
     lattice = alternative_revert_sets(break_env, candidates, baseline)
     assert [[c.id for c in group] for group in lattice] == [["e1", "e2"]]
+
+
+# --- field-level revert (roadmap sdg #4, adr/0008) ---
+
+
+def _group_restriction_env(allowed_groups: list[str], ticket: str) -> SecurityEnvironment:
+    """A group restriction guards an admin path; `ticket` is an inert state key."""
+    return SecurityEnvironment.from_dict(
+        {
+            "apiVersion": "posture/v0",
+            "kind": "SecurityEnvironment",
+            "meta": {"name": "field-revert", "provider": "generic"},
+            "principals": [
+                {"id": "alice", "type": "user", "groups": ["contractors"]},
+                {"id": "admin1", "type": "user", "groups": ["it-admins"]},
+            ],
+            "resources": [
+                {"id": "mgmt", "type": "management_plane", "protection": "required", "admin_groups": ["it-admins"]},
+            ],
+            "controls": [
+                {
+                    "id": "gr",
+                    "class": "network",
+                    "kind": "group_restriction",
+                    "state": {"default_deny": True, "allowed_groups": allowed_groups, "ticket": ticket},
+                }
+            ],
+            "edges": [
+                {"id": "e-admin", "from": "admin1", "to": "mgmt", "via": "x", "requires": ["gr"]},
+                {"id": "e-alice", "from": "alice", "to": "mgmt", "via": "x", "requires": ["gr"]},
+            ],
+        }
+    )
+
+
+def _multi_field_event() -> ChangeEvent:
+    """One update that expanded allowed_groups (breaking) and reticketed (inert)."""
+    return ChangeEvent(
+        id="e1",
+        ts="2026-01-01T00:00:00Z",
+        actor="a",
+        source="test",
+        target="control:gr",
+        operation="update",
+        state_before={"default_deny": True, "allowed_groups": ["it-admins"], "ticket": "SEC-1"},
+        state_after={
+            "default_deny": True,
+            "allowed_groups": ["it-admins", "contractors"],
+            "ticket": "SEC-2",
+        },
+    )
+
+
+def test_field_reverts_split_a_multi_field_update():
+    base = _group_restriction_env(["it-admins"], "SEC-1")
+    fields = field_reverts(_multi_field_event(), base)
+    assert {f.field for f in fields} == {"allowed_groups", "ticket"}
+    # default_deny was unchanged, so it is not a revertible field.
+    assert "default_deny" not in {f.field for f in fields}
+
+
+def test_minimal_field_revert_narrows_to_the_broken_field():
+    base = _group_restriction_env(["it-admins"], "SEC-1")
+    break_env = _group_restriction_env(["it-admins", "contractors"], "SEC-2")
+    event = _multi_field_event()
+    assert evaluate(break_env)  # the break is real
+    out, chosen = minimal_field_revert(break_env, event, base)
+    assert [f.field for f in chosen] == ["allowed_groups"]  # only the breaking field
+    assert not evaluate(out)  # and it is enough
+    # The benign field change survives; a target-granular revert would lose it.
+    assert out.control("gr").state["ticket"] == "SEC-2"
+    assert out.control("gr").state["allowed_groups"] == ["it-admins"]
+
+
+def test_target_level_revert_over_reverts():
+    base = _group_restriction_env(["it-admins"], "SEC-1")
+    break_env = _group_restriction_env(["it-admins", "contractors"], "SEC-2")
+    out = _revert(break_env, _multi_field_event(), base)
+    # Whole-target revert restores the entire baseline state, ticket included.
+    assert out.control("gr").state == {
+        "default_deny": True,
+        "allowed_groups": ["it-admins"],
+        "ticket": "SEC-1",
+    }
+
+
+def test_minimal_field_revert_none_when_fields_do_not_touch_the_break():
+    # A later inert event: its only changed field is the ticket, while the break
+    # lives in allowed_groups. No subset of its reverts can clean the break.
+    base = _group_restriction_env(["it-admins"], "SEC-1")
+    break_env = _group_restriction_env(["it-admins", "contractors"], "SEC-2")
+    inert_event = ChangeEvent(
+        id="e2",
+        ts="2026-01-01T01:00:00Z",
+        actor="a",
+        source="test",
+        target="control:gr",
+        operation="update",
+        state_before={
+            "default_deny": True,
+            "allowed_groups": ["it-admins", "contractors"],
+            "ticket": "SEC-2",
+        },
+        state_after={
+            "default_deny": True,
+            "allowed_groups": ["it-admins", "contractors"],
+            "ticket": "SEC-3",
+        },
+    )
+    out, chosen = minimal_field_revert(break_env, inert_event, base)
+    assert chosen is None
+    assert out is break_env
+
+
+def test_principal_add_group_field_revert_drops_the_added_group():
+    base = SecurityEnvironment.from_dict(
+        {
+            "apiVersion": "posture/v0",
+            "kind": "SecurityEnvironment",
+            "meta": {"name": "p", "provider": "generic"},
+            "principals": [{"id": "alice", "type": "user", "groups": ["staff"]}],
+        }
+    )
+    current = base.clone()
+    current.principal("alice").groups.append("admins")  # the event's effect
+    event = ChangeEvent(
+        id="e1",
+        ts="2026-01-01T00:00:00Z",
+        actor="a",
+        source="test",
+        target="principal:alice",
+        operation="add_group",
+        state_after={"group": "admins"},
+    )
+    fields = field_reverts(event, base)
+    assert [(f.field, f.restore is _ABSENT) for f in fields] == [("admins", True)]
+    out = apply_field_reverts(current, fields)
+    assert out.principal("alice").groups == ["staff"]
+
+
+def test_restore_plan_offers_a_narrower_field_revert():
+    base = _group_restriction_env(["it-admins"], "SEC-1")
+    break_env = _group_restriction_env(["it-admins", "contractors"], "SEC-2")
+    event = _multi_field_event()
+    plan = restore_plan(base, break_env, [event])
+    # The whole-target revert is clean but also reverts the inert ticket change;
+    # the plan offers the narrower field-level option alongside it.
+    assert plan["verification"]["clean"]
+    narrower = plan["narrower_field_revert"]
+    assert narrower["change"] == "e1"
+    assert narrower["revert_fields"] == ["allowed_groups"]
+    assert narrower["preserved_fields"] == ["ticket"]
+    assert narrower["verification"]["clean"]
+
+
+def test_restore_plan_has_no_narrower_option_for_single_field_events():
+    # A one-field update has nothing to preserve, so no narrower option appears.
+    base = _group_restriction_env(["it-admins"], "SEC-1")
+    break_env = _group_restriction_env(["it-admins", "contractors"], "SEC-1")
+    event = ChangeEvent(
+        id="e1",
+        ts="2026-01-01T00:00:00Z",
+        actor="a",
+        source="test",
+        target="control:gr",
+        operation="update",
+        state_before={"default_deny": True, "allowed_groups": ["it-admins"], "ticket": "SEC-1"},
+        state_after={"default_deny": True, "allowed_groups": ["it-admins", "contractors"], "ticket": "SEC-1"},
+    )
+    plan = restore_plan(base, break_env, [event])
+    assert "narrower_field_revert" not in plan

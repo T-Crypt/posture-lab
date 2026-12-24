@@ -17,6 +17,12 @@ Computations answer distinct questions:
   (revert the exception vs revert the group grant). Small candidate sets are
   enumerated completely by recursive exclusion; large sets use the greedy
   primary plus exclusion alternatives (roadmap sdg #5).
+- field-level revert: a target-granular revert restores the whole baseline
+  value, so an `update` that changed several fields at once reverts all of
+  them. `minimal_field_revert` splits one event into its individually
+  revertible fields and returns the smallest subset whose revert to baseline
+  cleans the environment, preserving the event's other changes (roadmap
+  sdg #4, adr/0008). The restore plan surfaces it as a narrower option.
 """
 
 from __future__ import annotations
@@ -29,13 +35,14 @@ from typing import Any
 
 from sdg.evaluate import evaluate
 from sdg.events import ChangeEvent
-from sdg.model import SecurityEnvironment
+from sdg.model import Edge, SecurityEnvironment
 from sdg.replay import Version, apply_event, replay
 
 MAX_JOINT_SIZE = 3
 MAX_JOINT_CANDIDATES = 30
 MAX_ALTERNATIVE_CANDIDATES = 40
 MAX_ALTERNATIVE_SETS = 64
+MAX_FIELD_REVERTS_EXHAUSTIVE = 12
 
 
 @dataclass
@@ -173,6 +180,205 @@ def revert_all(env: SecurityEnvironment, events: list[ChangeEvent], baseline: Se
     for event in events:
         out = _revert(out, event, baseline)
     return out
+
+
+# --- field-level revert (roadmap sdg #4, adr/0008) ---
+#
+# A target-granular revert restores the whole baseline value of a target, so an
+# `update` that changed several fields at once reverts all of them - not only
+# the field that broke the invariant. Field-level revert splits one event into
+# its individually revertible fields and finds the smallest subset whose revert
+# to baseline cleans the environment.
+
+_ABSENT = object()  # sentinel: the field should not be present after revert
+
+
+@dataclass(frozen=True)
+class FieldRevert:
+    """One field of an event's target, revertible to its baseline value alone.
+
+    `restore` is the baseline value to put back; `_ABSENT` means the field
+    should not be present afterward (drop a state key, a group membership, or
+    the whole edge). Principal group membership has no value, so `restore` is
+    only ever `_ABSENT` (drop) or `True` (keep/ensure).
+    """
+
+    kind: str  # "control" / "principal" / "edge"
+    target: str  # target id, without the kind prefix
+    field: str  # state key / group name / edge attribute; "*" = the whole target
+    restore: Any
+
+    def describe(self) -> dict[str, Any]:
+        return {"kind": self.kind, "target": self.target, "field": self.field}
+
+
+def _control_field_reverts(target: str, event: ChangeEvent, baseline: SecurityEnvironment) -> list[FieldRevert]:
+    base_state = _snapshot(baseline, "control", target)
+    if base_state is None:
+        # The control did not exist in the baseline: the whole control is the change.
+        return [FieldRevert("control", target, "*", _ABSENT)]
+    before = event.state_before or {}
+    after = event.state_after or {}
+    fields: list[FieldRevert] = []
+    for key in sorted(set(before) | set(after)):
+        if before.get(key, _ABSENT) != after.get(key, _ABSENT):
+            fields.append(FieldRevert("control", target, key, copy.deepcopy(base_state.get(key, _ABSENT))))
+    return fields
+
+
+def _principal_field_reverts(target: str, event: ChangeEvent, baseline: SecurityEnvironment) -> list[FieldRevert]:
+    base_groups = set(_snapshot(baseline, "principal", target) or [])
+    after = event.state_after or {}
+    op = event.operation
+    if op in ("add_group", "remove_group"):
+        group = after.get("group")
+        changed = {group} if group else set()
+    elif op == "update":
+        before_groups = set((event.state_before or {}).get("groups", []))
+        after_groups = set(after.get("groups", []))
+        changed = before_groups ^ after_groups  # added and removed groups
+    else:
+        changed = set()
+    return [
+        FieldRevert("principal", target, group, True if group in base_groups else _ABSENT)
+        for group in sorted(changed)
+    ]
+
+
+def _edge_field_reverts(target: str, event: ChangeEvent, baseline: SecurityEnvironment) -> list[FieldRevert]:
+    base_edge = _snapshot(baseline, "edge", target)
+    op = event.operation
+    if op == "create":
+        return [FieldRevert("edge", target, "*", _ABSENT)]  # revert = remove the edge
+    if op == "delete":
+        if base_edge is None:
+            return []
+        return [FieldRevert("edge", target, "*", copy.deepcopy(base_edge))]  # revert = restore
+    if op == "update":
+        before = event.state_before or {}
+        after = event.state_after or {}
+        if base_edge is None:
+            return [FieldRevert("edge", target, "*", _ABSENT)]
+        fields: list[FieldRevert] = []
+        for attr in ("from", "to", "via", "requires", "workload"):
+            if before.get(attr, _ABSENT) != after.get(attr, _ABSENT):
+                fields.append(
+                    FieldRevert("edge", target, attr, copy.deepcopy(base_edge.get(attr, _ABSENT)))
+                )
+        return fields
+    return []
+
+
+def field_reverts(event: ChangeEvent, baseline: SecurityEnvironment) -> list[FieldRevert]:
+    """The individually revertible fields of `event`, each to its baseline value.
+
+    An `update` that touched several state keys, groups, or edge attributes at
+    once yields one FieldRevert per changed field, so a revert can be narrowed
+    to just the field that broke the invariant.
+    """
+    kind, _, target = event.target.partition(":")
+    if kind == "control":
+        return _control_field_reverts(target, event, baseline)
+    if kind == "principal":
+        return _principal_field_reverts(target, event, baseline)
+    if kind == "edge":
+        return _edge_field_reverts(target, event, baseline)
+    return []  # audit passthrough (adr/0005)
+
+
+def _apply_field_revert(env: SecurityEnvironment, fr: FieldRevert) -> SecurityEnvironment:
+    out = env.clone()
+    if fr.kind == "control":
+        control = out.control(fr.target)
+        if control is None:
+            return out
+        if fr.field == "*":
+            if fr.restore is _ABSENT:
+                out.controls.remove(control)
+        elif fr.restore is _ABSENT:
+            control.state.pop(fr.field, None)
+        else:
+            control.state[fr.field] = copy.deepcopy(fr.restore)
+    elif fr.kind == "principal":
+        principal = out.principal(fr.target)
+        if principal is None:
+            return out
+        if fr.restore is _ABSENT:
+            principal.groups = [g for g in principal.groups if g != fr.field]
+        elif fr.field not in principal.groups:
+            principal.groups.append(fr.field)
+    elif fr.kind == "edge":
+        edge = out.edge(fr.target)
+        if fr.field == "*":
+            if fr.restore is _ABSENT:
+                if edge is not None:
+                    out.edges.remove(edge)
+            else:
+                spec = fr.restore
+                new_edge = Edge(
+                    id=spec["id"],
+                    from_=spec["from"],
+                    to=spec["to"],
+                    via=spec["via"],
+                    requires=list(spec.get("requires", [])),
+                    workload=spec.get("workload"),
+                )
+                if edge is not None:
+                    out.edges[out.edges.index(edge)] = new_edge
+                else:
+                    out.edges.append(new_edge)
+        elif edge is not None:
+            attr = "from_" if fr.field == "from" else fr.field
+            setattr(edge, attr, copy.deepcopy(fr.restore))
+    out.validate()
+    return out
+
+
+def apply_field_reverts(env: SecurityEnvironment, reverts: list[FieldRevert]) -> SecurityEnvironment:
+    out = env.clone()
+    for fr in reverts:
+        out = _apply_field_revert(out, fr)
+    return out
+
+
+def minimal_field_revert(
+    break_env: SecurityEnvironment,
+    event: ChangeEvent,
+    baseline: SecurityEnvironment,
+) -> tuple[SecurityEnvironment, list[FieldRevert] | None]:
+    """Smallest subset of `event`'s changed fields whose revert cleans the break.
+
+    Returns (env, chosen). `chosen` is the list of FieldRevert applied, or None
+    when no subset of this event's fields cleans the environment (the break also
+    involves changes outside this event). Exhaustive over subsets for small
+    field counts (the common case is one to three changed fields); greedy
+    reduction beyond MAX_FIELD_REVERTS_EXHAUSTIVE.
+    """
+    fields = field_reverts(event, baseline)
+    if not fields or not evaluate(break_env):
+        return break_env, []
+    n = len(fields)
+    chosen: list[FieldRevert] | None = None
+    if n <= MAX_FIELD_REVERTS_EXHAUSTIVE:
+        for size in range(1, n + 1):
+            for combo in combinations(range(n), size):
+                candidate = [fields[i] for i in combo]
+                if not evaluate(apply_field_reverts(break_env, candidate)):
+                    chosen = candidate
+                    break
+            if chosen is not None:
+                break
+    else:
+        chosen = list(fields)
+        for fr in list(chosen):
+            trial = [f for f in chosen if f is not fr]
+            if not evaluate(apply_field_reverts(break_env, trial)):
+                chosen = trial
+        if evaluate(apply_field_reverts(break_env, chosen)):
+            chosen = None
+    if chosen is None:
+        return break_env, None
+    return apply_field_reverts(break_env, chosen), chosen
 
 
 def _split_indices(indices: list[int], n: int) -> list[list[int]]:
@@ -454,7 +660,27 @@ def restore_plan(
             }
         )
     violations = evaluate(reverted)
-    return {"steps": steps, "verification": {"clean": not violations, "violations": violations}}
+    plan: dict[str, Any] = {
+        "steps": steps,
+        "verification": {"clean": not violations, "violations": violations},
+    }
+    # A single-event revert can often be narrowed: revert only the field that
+    # broke the invariant and preserve the event's other changes (adr/0008).
+    if len(reverts) == 1:
+        event = reverts[0]
+        field_env, chosen = minimal_field_revert(break_env, event, baseline)
+        if chosen is not None:
+            all_fields = field_reverts(event, baseline)
+            chosen_names = {f.field for f in chosen}
+            preserved = sorted(f.field for f in all_fields if f.field not in chosen_names)
+            if preserved:
+                plan["narrower_field_revert"] = {
+                    "change": event.id,
+                    "revert_fields": sorted(chosen_names),
+                    "preserved_fields": preserved,
+                    "verification": {"clean": not evaluate(field_env)},
+                }
+    return plan
 
 
 def analyze(versions: list[Version]) -> Blame:

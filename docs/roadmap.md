@@ -5,6 +5,17 @@ capability, per track.
 
 ## Completed 2026-12-23 (post-scaffold)
 
+- Field-level revert (`sdg/src/sdg/genealogy.py`, roadmap sdg #4):
+  `minimal_field_revert` splits one change event into its individually
+  revertible fields (control state keys, principal group changes, edge
+  attributes) and returns the smallest subset whose revert to baseline cleans
+  the first-break environment, preserving the event's other changes. A
+  target-granular revert restores the whole baseline value, so an `update`
+  that expanded allowed_groups and reticketed in one breath reverted both;
+  the field-level revert reverts only the breaking field. `restore_plan`
+  surfaces it as a `narrower_field_revert` option and the blame/restore-plan
+  CLIs print it. The `field-revert.env.json` fixture demonstrates the story.
+  216 tests.
 - Firewall, backup-immutability, and app-scope control kinds
   (`scme/src/scme/modules/core.py`, `sdg/src/sdg/evaluate.py`, roadmap scme
   #1): three new registry entries, each a distinct effectiveness-dependency
@@ -139,6 +150,8 @@ disable); the heaviest active policy alone guards 29 reachability pairs.
    pre-filter is subsumed.)
 4. Field-level revert for repeated changes to the same target: revert
    currently restores the whole baseline value of a principal or edge.
+   (Landed 2026-12-23: `minimal_field_revert` plus a `narrower_field_revert`
+   option in the restore plan; see Completed.)
 5. Full lattice of minimal revert sets (current enumeration caps at subset
    size 2 over candidates). (Landed 2026-12-23: complete lattice via
    recursive exclusion for small candidate sets, greedy primary plus

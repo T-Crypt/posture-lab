@@ -70,3 +70,14 @@ the cross-check case once both sides are wired to it.
   values, so a revert of an `update` that changed several groups at once
   restores all of them, not only the field that broke the invariant. Field-
   level revert (sdg #4) would tighten the inverse to match.
+
+## Update (2026-12-23)
+
+The carried gap is closed. `minimal_field_revert` (roadmap sdg #4) splits one
+event into its individually revertible fields and returns the smallest subset
+whose revert to baseline cleans the break, so the inverse is now field-level
+where an event touched more than one field. The restore plan reports it as a
+`narrower_field_revert` option next to the whole-target revert. The mapping
+above is unchanged: field-level revert is still baseline-relative, and the
+whole-target revert remains the reference equivalence for the conformance
+seam.
