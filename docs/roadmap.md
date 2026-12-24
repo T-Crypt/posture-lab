@@ -5,6 +5,13 @@ capability, per track.
 
 ## Completed 2026-12-23 (post-scaffold)
 
+- Optional YAML input (`scme/src/scme/io.py`, roadmap scme #6):
+  `load_document` dispatches on the file suffix, so `.json` stays stdlib-only
+  (adr/0003) while `.yaml`/`.yml` loads through pyyaml as an optional extra
+  (`scme[yaml]`). Both scme input loaders accept it - `SecurityEnvironment.load`
+  and `load_mutations` - with parse errors surfacing as the loader's existing
+  error type. A YAML document loads to the same IR as its JSON original; the
+  cross-format equivalence is tested. adr/0009.
 - Cross-track drift bridge (`scripts/drift_bridge.py`, roadmap cross-track #1):
   a repo-level module that converts an sdg ChangeEvent drift history into the
   scme mutations that reproduce it, plus a `verify` mode that replays the drift
@@ -148,6 +155,10 @@ disable); the heaviest active policy alone guards 29 reachability pairs.
    built baseline loads directly into scme for mutation analysis. Still
    open: Windows security policies, firewall rule exports.
 6. YAML input once a YAML dependency is justified (see adr/0003).
+   (Landed 2026-12-23: `scme.io.load_document` dispatches on the file suffix;
+   `.yaml`/`.yml` uses pyyaml (optional extra `scme[yaml]`), `.json` stays
+   stdlib-only. Environments and mutation packs both accept YAML and the IR is
+   identical either way. adr/0009. See Completed.)
 
 ## sdg (Security Drift Genealogy)
 

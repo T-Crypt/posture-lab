@@ -71,13 +71,17 @@ Unknown control kinds are errors, not silent passes.
 ## scme: forward mutation
 
 - `model.py` loads/validates/clones environments. Purely functional:
-  mutations and evaluation never modify the input.
+  mutations and evaluation never modify the input. `io.py` parses input by
+  suffix: `.json` is stdlib, `.yaml`/`.yml` is pyyaml (optional extra,
+  adr/0009), and both load to the same IR.
 - `modules/` is the plugin surface: `register_kind`, `register_op`,
   `register_principal_op`, and `register_env_op` populate `EFFECTIVE_FOR`,
   `MUTATION_OPS`, `PRINCIPAL_OPS`, and `ENV_OPS`. The core pack registers the
-  four kinds above and the ops `disable`, `add_exception`, `add_exclusion`,
-  `expand_groups`, `set_state` (controls), `add_group`, `remove_group`
-  (principals), `add_edge`, `remove_edge` (environment).
+  kinds above and the core ops `disable`, `add_exception`, `add_exclusion`,
+  `expand_groups`, `set_state`, `replace_state` (controls), `add_group`,
+  `remove_group` (principals), `add_edge`, `remove_edge` (environment); each
+  control kind may register its own ops (for example `add_allow_protocol` for
+  firewalls, `add_scope_exemption` for app scopes).
 - Mutations target three kinds (adr/0004): `control` (default), `principal`,
   and `edge`. JSON mutation entries name the target with the kind key
   (`"control": ...`, `"principal": ...`, `"edge": ...`).

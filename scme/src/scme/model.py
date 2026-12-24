@@ -13,6 +13,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from scme.io import InputError, load_document
+
 API_VERSION = "posture/v0"
 ENVIRONMENT_KIND = "SecurityEnvironment"
 
@@ -185,11 +187,10 @@ class SecurityEnvironment:
 
     @classmethod
     def load(cls, path: str | Path) -> SecurityEnvironment:
-        text = Path(path).read_text(encoding="utf-8")
         try:
-            data = json.loads(text)
-        except json.JSONDecodeError as exc:
-            raise ModelError(f"{path}: invalid JSON: {exc}") from exc
+            data = load_document(path)
+        except InputError as exc:
+            raise ModelError(str(exc)) from exc
         return cls.from_dict(data)
 
     def _validate(self) -> None:

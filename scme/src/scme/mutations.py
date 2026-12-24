@@ -13,11 +13,11 @@ modified (AGENTS.md purity rule).
 
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from scme.io import InputError, load_document
 from scme.model import SecurityEnvironment
 from scme.modules import ENV_OPS, MUTATION_OPS, PRINCIPAL_OPS, RegistryError
 
@@ -59,12 +59,15 @@ class Mutation:
 
 
 def load_mutations(path: str | Path) -> list[Mutation]:
-    """Load a mutation set: {"mutations": [...]} or a bare JSON list.
+    """Load a mutation set: {"mutations": [...]} or a bare list, from JSON or YAML.
 
     Mutations without an id get positional ids m1, m2, ... so reports can
     reference them.
     """
-    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    try:
+        data = load_document(path)
+    except InputError as exc:
+        raise RegistryError(str(exc)) from exc
     if isinstance(data, dict):
         entries = data.get("mutations")
     else:
