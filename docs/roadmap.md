@@ -118,4 +118,7 @@ disable); the heaviest active policy alone guards 29 reachability pairs.
    reverse mutation in scme should mean the same thing. Define the mapping
    in an ADR before building it. The two fixture stories now mirror each
    other (same environment shape, same invariant), which makes this mapping
-   concrete to write down.
+   concrete to write down. (Mapped in adr/0008, 2026-12-23: revert is
+   baseline-relative, mutation is absolute, the baseline value is the bridge;
+   conformance cases are the seam that enforces it. Building the integration
+   is still cross-track #1.)
