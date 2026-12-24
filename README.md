@@ -24,9 +24,10 @@ mutations, so mutation analysis can run over real drift without either package
 depending on the other. Rationale:
 `docs/adr/0001-two-independent-tracks.md`.
 
-Status: v0 working research slice. Python 3.11+, stdlib-only core; the one
-optional extra is pyyaml for YAML input (adr/0009). What is done and what is
-next: `docs/roadmap.md`.
+Status: v0.1.0, the initial public release (2026-12-23). Python 3.11+,
+stdlib-only core; the one optional extra is pyyaml for YAML input
+(adr/0009). What is done and what is next: `docs/roadmap.md`; release notes
+in `CHANGELOG.md`.
 
 ## Quickstart
 
