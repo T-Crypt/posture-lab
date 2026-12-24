@@ -91,6 +91,47 @@ def main() -> None:
         case("membership-all", menv, [gmuts[k] for k in ("g1", "g2", "g3", "g4")]),
     ]
 
+    # Conditional access story (adr/0007): scope lives in control state.
+    # Disabling a policy and excluding its scope are alternative minimal
+    # causes of the same open paths.
+    cenv = SecurityEnvironment.load(ROOT / "scme" / "examples" / "ca.env.json")
+    cmuts = {m.id: m for m in load_mutations(ROOT / "scme" / "examples" / "ca.mutations.json")}
+    ca_cases = [
+        case("ca-baseline-clean", cenv, []),
+        case(
+            "ca-disable-mfa",
+            cenv,
+            [cmuts["c1"]],
+            expected=[
+                {"resource": "app-portal", "principal": "alice", "path": ["e-alice-app"]},
+                {"resource": "app-portal", "principal": "bob", "path": ["e-bob-app"]},
+            ],
+        ),
+        case(
+            "ca-exclude-group",
+            cenv,
+            [cmuts["c2"]],
+            expected=[
+                {"resource": "app-portal", "principal": "alice", "path": ["e-alice-app"]},
+                {"resource": "app-portal", "principal": "bob", "path": ["e-bob-app"]},
+            ],
+        ),
+        case(
+            "ca-exclude-user-global",
+            cenv,
+            [cmuts["c3"]],
+            expected=[{"resource": "app-portal", "principal": "dave", "path": ["e-dave-app"]}],
+        ),
+        case(
+            "ca-exclude-user-specific",
+            cenv,
+            [cmuts["c4"]],
+            expected=[{"resource": "app-portal", "principal": "erin", "path": ["e-erin-app"]}],
+        ),
+        case("ca-combination", cenv, [cmuts["c1"], cmuts["c3"]]),
+        case("ca-all", cenv, [cmuts[k] for k in ("c1", "c2", "c3", "c4")]),
+    ]
+
     doc = {
         "apiVersion": "posture/v0",
         "description": (
@@ -98,7 +139,7 @@ def main() -> None:
             "the environment must evaluate to exactly expected_violations violations. "
             "Regenerate with scripts/generate_conformance.py; do not edit by hand."
         ),
-        "cases": core_cases + membership_cases,
+        "cases": core_cases + membership_cases + ca_cases,
     }
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")

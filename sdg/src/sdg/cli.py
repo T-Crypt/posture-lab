@@ -4,8 +4,14 @@ Commands:
     sdg replay --env <env> --events <events>          timeline with per-version status
     sdg blame --env <env> --events <events>           first break, joint causes, restore
     sdg restore-plan --env <env> --events <events>    revert steps plus verification
+    sdg entra-login                                  device code sign-in to Microsoft Graph
+    sdg entra-fetch-audit [--days N] [--out <f>]      fetch directory audit entries
+    sdg entra-fetch-ca [--out <f>]                    fetch Conditional Access policies
+    sdg entra-fetch-group-members --ca <f> [--out <f>] fetch group memberships (recursive)
     sdg entra-import --input <export> [--baseline <env>] [--out <events>]
                                                        convert Entra audit exports to events
+    sdg entra-build-baseline --ca <f> --group-members <f> --out <env>
+                                                       build a baseline from tenant exports
 
 Exit codes: 0 clean/informational, 1 violations found, 2 error.
 replay: 1 when any version is dirty. blame: 1 when a break is found.
@@ -28,13 +34,16 @@ from sdg.auth.entra import (
     DEFAULT_CLIENT_ID,
     DEFAULT_SCOPE,
     DEFAULT_TENANT,
+    GraphError,
     default_since,
     device_login,
     fetch_ca_policies,
     fetch_directory_audits,
+    fetch_group_members,
     load_cached_token,
 )
 from sdg.events import ChangeEvent, EventError, load_jsonl
+from sdg.export import build_environment, referenced_groups
 from sdg.genealogy import analyze
 from sdg.model import DriftError, SecurityEnvironment
 from sdg.replay import ReplayError, replay
@@ -99,6 +108,32 @@ def build_parser() -> argparse.ArgumentParser:
     p_ca.add_argument("--token-cache", default=str(DEFAULT_CACHE))
     p_ca.add_argument("--max-pages", type=int, default=10)
     p_ca.set_defaults(func=_cmd_entra_fetch_ca)
+
+    p_members = sub.add_parser(
+        "entra-fetch-group-members",
+        help="fetch members of the groups referenced by CA policies (recursive)",
+    )
+    p_members.add_argument("--ca", required=True, help="CA policies JSON from entra-fetch-ca")
+    p_members.add_argument("--group", action="append", help="extra group id to fetch (repeatable)")
+    p_members.add_argument("--out", help="output JSON; default .tenant-data/group-members-<timestamp>.json")
+    p_members.add_argument("--token-cache", default=str(DEFAULT_CACHE))
+    p_members.add_argument("--max-depth", type=int, default=5, help="nested group recursion cap")
+    p_members.add_argument("--max-pages", type=int, default=10)
+    p_members.add_argument("--json", action="store_true", help="machine-readable summary")
+    p_members.set_defaults(func=_cmd_entra_fetch_group_members)
+
+    p_build = sub.add_parser(
+        "entra-build-baseline",
+        help="build a SecurityEnvironment baseline from CA policies and group memberships",
+    )
+    p_build.add_argument("--ca", required=True, help="CA policies JSON from entra-fetch-ca")
+    p_build.add_argument(
+        "--group-members", required=True, help="membership JSON from entra-fetch-group-members"
+    )
+    p_build.add_argument("--name", default="tenant-lab", help="environment meta name")
+    p_build.add_argument("--out", required=True, help="write the baseline environment here")
+    p_build.add_argument("--json", action="store_true", help="machine-readable summary")
+    p_build.set_defaults(func=_cmd_entra_build_baseline)
 
     return parser
 
@@ -375,6 +410,133 @@ def _cmd_entra_fetch_ca(args: argparse.Namespace) -> int:
         states[state] = states.get(state, 0) + 1
     print(f"policies: {len(policies)} (written to {out}, gitignored)")
     print("states: " + (", ".join(f"{k}={v}" for k, v in sorted(states.items())) or "none"))
+    return 0
+
+
+def _load_ca_policies(path: str) -> list[dict[str, Any]]:
+    doc = json.loads(Path(path).read_text(encoding="utf-8"))
+    if isinstance(doc, dict):
+        doc = doc.get("value", [])
+    if not isinstance(doc, list):
+        raise ValueError(f"{path}: expected a CA policies array")  # noqa: TRY004 (CLI catches ValueError)
+    return [p for p in doc if isinstance(p, dict)]
+
+
+def _cmd_entra_fetch_group_members(args: argparse.Namespace) -> int:
+    token = load_cached_token(Path(args.token_cache))
+    if token is None:
+        print("no valid cached token; run sdg entra-login first", file=sys.stderr)
+        return 2
+    policies = _load_ca_policies(args.ca)
+    groups = sorted(set(referenced_groups(policies)) | set(args.group or []))
+    if not groups:
+        print("no groups referenced by the CA export; nothing to fetch")
+        return 0
+
+    members: dict[str, list[str]] = {}
+    visited: set[str] = set()
+
+    def fetch(group_id: str, depth: int) -> None:
+        if group_id in visited or depth > args.max_depth:
+            return
+        visited.add(group_id)
+        objects = fetch_group_members(group_id, token["access_token"], max_pages=args.max_pages)
+        members[group_id] = [
+            str(obj["id"]) for obj in objects if isinstance(obj.get("id"), str)
+        ]
+        for obj in objects:
+            odata_type = str(obj.get("@odata.type") or "").lower()
+            if "group" in odata_type and isinstance(obj.get("id"), str):
+                fetch(obj["id"], depth + 1)
+
+    try:
+        for group_id in groups:
+            fetch(group_id, 1)
+    except GraphError as exc:
+        print(f"group member fetch failed: {exc}", file=sys.stderr)
+        print(
+            "if this is a 403, re-login with the members scope: "
+            "sdg entra-login --force --scope 'AuditLog.Read.All GroupMember.ReadBasic.All'",
+            file=sys.stderr,
+        )
+        return 2
+
+    out = Path(args.out) if args.out else _default_member_path()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(members, indent=2) + "\n", encoding="utf-8")
+
+    total = sum(len(v) for v in members.values())
+    nested = len(visited) - len(groups)
+    summary = {
+        "groups": len(members),
+        "member_ids": total,
+        "nested_groups_followed": max(0, nested),
+        "out": str(out),
+    }
+    if args.json:
+        print(json.dumps(summary, indent=2))
+    else:
+        print(
+            f"groups fetched: {summary['groups']} | member ids: {total} | "
+            f"nested groups followed: {summary['nested_groups_followed']}"
+        )
+        print(f"written: {out} (gitignored; client data never committed)")
+    return 0
+
+
+def _default_member_path() -> Path:
+    stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
+    return Path(".tenant-data") / f"group-members-{stamp}.json"
+
+
+def _cmd_entra_build_baseline(args: argparse.Namespace) -> int:
+    policies = _load_ca_policies(args.ca)
+    members_doc = json.loads(Path(args.group_members).read_text(encoding="utf-8"))
+    if not isinstance(members_doc, dict):
+        print(f"{args.group_members}: expected an object of group id -> member ids", file=sys.stderr)
+        return 2
+    group_members = {
+        str(gid): [str(m) for m in members]
+        for gid, members in members_doc.items()
+        if isinstance(members, list)
+    }
+    try:
+        env_dict = build_environment(policies, group_members, name=args.name)
+        env = SecurityEnvironment.from_dict(env_dict)
+        env.validate()
+    except (ValueError, KeyError) as exc:
+        print(f"baseline build failed: {exc}", file=sys.stderr)
+        return 2
+
+    out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(env.to_dict(), indent=2) + "\n", encoding="utf-8")
+
+    from sdg.evaluate import evaluate
+
+    baseline_violations = evaluate(env)
+    summary = {
+        "out": str(out),
+        "policies": len(policies),
+        "controls": len(env.controls),
+        "resources": len(env.resources),
+        "principals": len(env.principals),
+        "edges": len(env.edges),
+        "baseline_violations": len(baseline_violations),
+    }
+    if args.json:
+        print(json.dumps(summary, indent=2))
+    else:
+        print(
+            f"baseline: {summary['policies']} policies -> {summary['controls']} controls, "
+            f"{summary['resources']} resources, {summary['principals']} principals, "
+            f"{summary['edges']} edges"
+        )
+        print(f"written: {out}")
+        print(
+            f"baseline violations: {summary['baseline_violations']} "
+            "(unreachable-by-policy reachability; report-only policies count here)"
+        )
     return 0
 
 

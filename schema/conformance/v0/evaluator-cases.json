@@ -2309,6 +2309,1020 @@
           ]
         }
       ]
+    },
+    {
+      "name": "ca-baseline-clean",
+      "env": {
+        "apiVersion": "posture/v0",
+        "kind": "SecurityEnvironment",
+        "meta": {
+          "name": "contoso-lab-conditional-access",
+          "provider": "generic"
+        },
+        "principals": [
+          {
+            "id": "alice",
+            "type": "user",
+            "groups": [
+              "staff"
+            ]
+          },
+          {
+            "id": "bob",
+            "type": "user",
+            "groups": [
+              "staff"
+            ]
+          },
+          {
+            "id": "dave",
+            "type": "user",
+            "groups": []
+          },
+          {
+            "id": "erin",
+            "type": "user",
+            "groups": []
+          }
+        ],
+        "resources": [
+          {
+            "id": "app-portal",
+            "type": "application",
+            "protection": "required",
+            "admin_groups": []
+          }
+        ],
+        "controls": [
+          {
+            "id": "ca-mfa",
+            "class": "identity",
+            "kind": "conditional_access",
+            "state": {
+              "active": true,
+              "include_groups": [
+                "staff"
+              ]
+            }
+          },
+          {
+            "id": "ca-global",
+            "class": "identity",
+            "kind": "conditional_access",
+            "state": {
+              "active": true
+            }
+          },
+          {
+            "id": "ca-user",
+            "class": "identity",
+            "kind": "conditional_access",
+            "state": {
+              "active": true,
+              "include_users": [
+                "erin"
+              ]
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e-alice-app",
+            "from": "alice",
+            "to": "app-portal",
+            "via": "conditional_access",
+            "requires": [
+              "ca-mfa"
+            ],
+            "workload": null
+          },
+          {
+            "id": "e-bob-app",
+            "from": "bob",
+            "to": "app-portal",
+            "via": "conditional_access",
+            "requires": [
+              "ca-mfa"
+            ],
+            "workload": null
+          },
+          {
+            "id": "e-dave-app",
+            "from": "dave",
+            "to": "app-portal",
+            "via": "conditional_access",
+            "requires": [
+              "ca-global"
+            ],
+            "workload": null
+          },
+          {
+            "id": "e-erin-app",
+            "from": "erin",
+            "to": "app-portal",
+            "via": "conditional_access",
+            "requires": [
+              "ca-user"
+            ],
+            "workload": null
+          }
+        ]
+      },
+      "expected_violations": 0
+    },
+    {
+      "name": "ca-disable-mfa",
+      "env": {
+        "apiVersion": "posture/v0",
+        "kind": "SecurityEnvironment",
+        "meta": {
+          "name": "contoso-lab-conditional-access",
+          "provider": "generic"
+        },
+        "principals": [
+          {
+            "id": "alice",
+            "type": "user",
+            "groups": [
+              "staff"
+            ]
+          },
+          {
+            "id": "bob",
+            "type": "user",
+            "groups": [
+              "staff"
+            ]
+          },
+          {
+            "id": "dave",
+            "type": "user",
+            "groups": []
+          },
+          {
+            "id": "erin",
+            "type": "user",
+            "groups": []
+          }
+        ],
+        "resources": [
+          {
+            "id": "app-portal",
+            "type": "application",
+            "protection": "required",
+            "admin_groups": []
+          }
+        ],
+        "controls": [
+          {
+            "id": "ca-mfa",
+            "class": "identity",
+            "kind": "conditional_access",
+            "state": {
+              "active": false,
+              "include_groups": [
+                "staff"
+              ]
+            }
+          },
+          {
+            "id": "ca-global",
+            "class": "identity",
+            "kind": "conditional_access",
+            "state": {
+              "active": true
+            }
+          },
+          {
+            "id": "ca-user",
+            "class": "identity",
+            "kind": "conditional_access",
+            "state": {
+              "active": true,
+              "include_users": [
+                "erin"
+              ]
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e-alice-app",
+            "from": "alice",
+            "to": "app-portal",
+            "via": "conditional_access",
+            "requires": [
+              "ca-mfa"
+            ],
+            "workload": null
+          },
+          {
+            "id": "e-bob-app",
+            "from": "bob",
+            "to": "app-portal",
+            "via": "conditional_access",
+            "requires": [
+              "ca-mfa"
+            ],
+            "workload": null
+          },
+          {
+            "id": "e-dave-app",
+            "from": "dave",
+            "to": "app-portal",
+            "via": "conditional_access",
+            "requires": [
+              "ca-global"
+            ],
+            "workload": null
+          },
+          {
+            "id": "e-erin-app",
+            "from": "erin",
+            "to": "app-portal",
+            "via": "conditional_access",
+            "requires": [
+              "ca-user"
+            ],
+            "workload": null
+          }
+        ]
+      },
+      "expected_violations": 2,
+      "violations": [
+        {
+          "resource": "app-portal",
+          "principal": "alice",
+          "path": [
+            "e-alice-app"
+          ]
+        },
+        {
+          "resource": "app-portal",
+          "principal": "bob",
+          "path": [
+            "e-bob-app"
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "resource": "app-portal",
+          "principal": "alice",
+          "path": [
+            "e-alice-app"
+          ]
+        },
+        {
+          "resource": "app-portal",
+          "principal": "bob",
+          "path": [
+            "e-bob-app"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ca-exclude-group",
+      "env": {
+        "apiVersion": "posture/v0",
+        "kind": "SecurityEnvironment",
+        "meta": {
+          "name": "contoso-lab-conditional-access",
+          "provider": "generic"
+        },
+        "principals": [
+          {
+            "id": "alice",
+            "type": "user",
+            "groups": [
+              "staff"
+            ]
+          },
+          {
+            "id": "bob",
+            "type": "user",
+            "groups": [
+              "staff"
+            ]
+          },
+          {
+            "id": "dave",
+            "type": "user",
+            "groups": []
+          },
+          {
+            "id": "erin",
+            "type": "user",
+            "groups": []
+          }
+        ],
+        "resources": [
+          {
+            "id": "app-portal",
+            "type": "application",
+            "protection": "required",
+            "admin_groups": []
+          }
+        ],
+        "controls": [
+          {
+            "id": "ca-mfa",
+            "class": "identity",
+            "kind": "conditional_access",
+            "state": {
+              "active": true,
+              "include_groups": [
+                "staff"
+              ],
+              "exclude_groups": [
+                "staff"
+              ]
+            }
+          },
+          {
+            "id": "ca-global",
+            "class": "identity",
+            "kind": "conditional_access",
+            "state": {
+              "active": true
+            }
+          },
+          {
+            "id": "ca-user",
+            "class": "identity",
+            "kind": "conditional_access",
+            "state": {
+              "active": true,
+              "include_users": [
+                "erin"
+              ]
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e-alice-app",
+            "from": "alice",
+            "to": "app-portal",
+            "via": "conditional_access",
+            "requires": [
+              "ca-mfa"
+            ],
+            "workload": null
+          },
+          {
+            "id": "e-bob-app",
+            "from": "bob",
+            "to": "app-portal",
+            "via": "conditional_access",
+            "requires": [
+              "ca-mfa"
+            ],
+            "workload": null
+          },
+          {
+            "id": "e-dave-app",
+            "from": "dave",
+            "to": "app-portal",
+            "via": "conditional_access",
+            "requires": [
+              "ca-global"
+            ],
+            "workload": null
+          },
+          {
+            "id": "e-erin-app",
+            "from": "erin",
+            "to": "app-portal",
+            "via": "conditional_access",
+            "requires": [
+              "ca-user"
+            ],
+            "workload": null
+          }
+        ]
+      },
+      "expected_violations": 2,
+      "violations": [
+        {
+          "resource": "app-portal",
+          "principal": "alice",
+          "path": [
+            "e-alice-app"
+          ]
+        },
+        {
+          "resource": "app-portal",
+          "principal": "bob",
+          "path": [
+            "e-bob-app"
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "resource": "app-portal",
+          "principal": "alice",
+          "path": [
+            "e-alice-app"
+          ]
+        },
+        {
+          "resource": "app-portal",
+          "principal": "bob",
+          "path": [
+            "e-bob-app"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ca-exclude-user-global",
+      "env": {
+        "apiVersion": "posture/v0",
+        "kind": "SecurityEnvironment",
+        "meta": {
+          "name": "contoso-lab-conditional-access",
+          "provider": "generic"
+        },
+        "principals": [
+          {
+            "id": "alice",
+            "type": "user",
+            "groups": [
+              "staff"
+            ]
+          },
+          {
+            "id": "bob",
+            "type": "user",
+            "groups": [
+              "staff"
+            ]
+          },
+          {
+            "id": "dave",
+            "type": "user",
+            "groups": []
+          },
+          {
+            "id": "erin",
+            "type": "user",
+            "groups": []
+          }
+        ],
+        "resources": [
+          {
+            "id": "app-portal",
+            "type": "application",
+            "protection": "required",
+            "admin_groups": []
+          }
+        ],
+        "controls": [
+          {
+            "id": "ca-mfa",
+            "class": "identity",
+            "kind": "conditional_access",
+            "state": {
+              "active": true,
+              "include_groups": [
+                "staff"
+              ]
+            }
+          },
+          {
+            "id": "ca-global",
+            "class": "identity",
+            "kind": "conditional_access",
+            "state": {
+              "active": true,
+              "exclude_users": [
+                "dave"
+              ]
+            }
+          },
+          {
+            "id": "ca-user",
+            "class": "identity",
+            "kind": "conditional_access",
+            "state": {
+              "active": true,
+              "include_users": [
+                "erin"
+              ]
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e-alice-app",
+            "from": "alice",
+            "to": "app-portal",
+            "via": "conditional_access",
+            "requires": [
+              "ca-mfa"
+            ],
+            "workload": null
+          },
+          {
+            "id": "e-bob-app",
+            "from": "bob",
+            "to": "app-portal",
+            "via": "conditional_access",
+            "requires": [
+              "ca-mfa"
+            ],
+            "workload": null
+          },
+          {
+            "id": "e-dave-app",
+            "from": "dave",
+            "to": "app-portal",
+            "via": "conditional_access",
+            "requires": [
+              "ca-global"
+            ],
+            "workload": null
+          },
+          {
+            "id": "e-erin-app",
+            "from": "erin",
+            "to": "app-portal",
+            "via": "conditional_access",
+            "requires": [
+              "ca-user"
+            ],
+            "workload": null
+          }
+        ]
+      },
+      "expected_violations": 1,
+      "violations": [
+        {
+          "resource": "app-portal",
+          "principal": "dave",
+          "path": [
+            "e-dave-app"
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "resource": "app-portal",
+          "principal": "dave",
+          "path": [
+            "e-dave-app"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ca-exclude-user-specific",
+      "env": {
+        "apiVersion": "posture/v0",
+        "kind": "SecurityEnvironment",
+        "meta": {
+          "name": "contoso-lab-conditional-access",
+          "provider": "generic"
+        },
+        "principals": [
+          {
+            "id": "alice",
+            "type": "user",
+            "groups": [
+              "staff"
+            ]
+          },
+          {
+            "id": "bob",
+            "type": "user",
+            "groups": [
+              "staff"
+            ]
+          },
+          {
+            "id": "dave",
+            "type": "user",
+            "groups": []
+          },
+          {
+            "id": "erin",
+            "type": "user",
+            "groups": []
+          }
+        ],
+        "resources": [
+          {
+            "id": "app-portal",
+            "type": "application",
+            "protection": "required",
+            "admin_groups": []
+          }
+        ],
+        "controls": [
+          {
+            "id": "ca-mfa",
+            "class": "identity",
+            "kind": "conditional_access",
+            "state": {
+              "active": true,
+              "include_groups": [
+                "staff"
+              ]
+            }
+          },
+          {
+            "id": "ca-global",
+            "class": "identity",
+            "kind": "conditional_access",
+            "state": {
+              "active": true
+            }
+          },
+          {
+            "id": "ca-user",
+            "class": "identity",
+            "kind": "conditional_access",
+            "state": {
+              "active": true,
+              "include_users": [
+                "erin"
+              ],
+              "exclude_users": [
+                "erin"
+              ]
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e-alice-app",
+            "from": "alice",
+            "to": "app-portal",
+            "via": "conditional_access",
+            "requires": [
+              "ca-mfa"
+            ],
+            "workload": null
+          },
+          {
+            "id": "e-bob-app",
+            "from": "bob",
+            "to": "app-portal",
+            "via": "conditional_access",
+            "requires": [
+              "ca-mfa"
+            ],
+            "workload": null
+          },
+          {
+            "id": "e-dave-app",
+            "from": "dave",
+            "to": "app-portal",
+            "via": "conditional_access",
+            "requires": [
+              "ca-global"
+            ],
+            "workload": null
+          },
+          {
+            "id": "e-erin-app",
+            "from": "erin",
+            "to": "app-portal",
+            "via": "conditional_access",
+            "requires": [
+              "ca-user"
+            ],
+            "workload": null
+          }
+        ]
+      },
+      "expected_violations": 1,
+      "violations": [
+        {
+          "resource": "app-portal",
+          "principal": "erin",
+          "path": [
+            "e-erin-app"
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "resource": "app-portal",
+          "principal": "erin",
+          "path": [
+            "e-erin-app"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ca-combination",
+      "env": {
+        "apiVersion": "posture/v0",
+        "kind": "SecurityEnvironment",
+        "meta": {
+          "name": "contoso-lab-conditional-access",
+          "provider": "generic"
+        },
+        "principals": [
+          {
+            "id": "alice",
+            "type": "user",
+            "groups": [
+              "staff"
+            ]
+          },
+          {
+            "id": "bob",
+            "type": "user",
+            "groups": [
+              "staff"
+            ]
+          },
+          {
+            "id": "dave",
+            "type": "user",
+            "groups": []
+          },
+          {
+            "id": "erin",
+            "type": "user",
+            "groups": []
+          }
+        ],
+        "resources": [
+          {
+            "id": "app-portal",
+            "type": "application",
+            "protection": "required",
+            "admin_groups": []
+          }
+        ],
+        "controls": [
+          {
+            "id": "ca-mfa",
+            "class": "identity",
+            "kind": "conditional_access",
+            "state": {
+              "active": false,
+              "include_groups": [
+                "staff"
+              ]
+            }
+          },
+          {
+            "id": "ca-global",
+            "class": "identity",
+            "kind": "conditional_access",
+            "state": {
+              "active": true,
+              "exclude_users": [
+                "dave"
+              ]
+            }
+          },
+          {
+            "id": "ca-user",
+            "class": "identity",
+            "kind": "conditional_access",
+            "state": {
+              "active": true,
+              "include_users": [
+                "erin"
+              ]
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e-alice-app",
+            "from": "alice",
+            "to": "app-portal",
+            "via": "conditional_access",
+            "requires": [
+              "ca-mfa"
+            ],
+            "workload": null
+          },
+          {
+            "id": "e-bob-app",
+            "from": "bob",
+            "to": "app-portal",
+            "via": "conditional_access",
+            "requires": [
+              "ca-mfa"
+            ],
+            "workload": null
+          },
+          {
+            "id": "e-dave-app",
+            "from": "dave",
+            "to": "app-portal",
+            "via": "conditional_access",
+            "requires": [
+              "ca-global"
+            ],
+            "workload": null
+          },
+          {
+            "id": "e-erin-app",
+            "from": "erin",
+            "to": "app-portal",
+            "via": "conditional_access",
+            "requires": [
+              "ca-user"
+            ],
+            "workload": null
+          }
+        ]
+      },
+      "expected_violations": 3,
+      "violations": [
+        {
+          "resource": "app-portal",
+          "principal": "alice",
+          "path": [
+            "e-alice-app"
+          ]
+        },
+        {
+          "resource": "app-portal",
+          "principal": "bob",
+          "path": [
+            "e-bob-app"
+          ]
+        },
+        {
+          "resource": "app-portal",
+          "principal": "dave",
+          "path": [
+            "e-dave-app"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ca-all",
+      "env": {
+        "apiVersion": "posture/v0",
+        "kind": "SecurityEnvironment",
+        "meta": {
+          "name": "contoso-lab-conditional-access",
+          "provider": "generic"
+        },
+        "principals": [
+          {
+            "id": "alice",
+            "type": "user",
+            "groups": [
+              "staff"
+            ]
+          },
+          {
+            "id": "bob",
+            "type": "user",
+            "groups": [
+              "staff"
+            ]
+          },
+          {
+            "id": "dave",
+            "type": "user",
+            "groups": []
+          },
+          {
+            "id": "erin",
+            "type": "user",
+            "groups": []
+          }
+        ],
+        "resources": [
+          {
+            "id": "app-portal",
+            "type": "application",
+            "protection": "required",
+            "admin_groups": []
+          }
+        ],
+        "controls": [
+          {
+            "id": "ca-mfa",
+            "class": "identity",
+            "kind": "conditional_access",
+            "state": {
+              "active": false,
+              "include_groups": [
+                "staff"
+              ],
+              "exclude_groups": [
+                "staff"
+              ]
+            }
+          },
+          {
+            "id": "ca-global",
+            "class": "identity",
+            "kind": "conditional_access",
+            "state": {
+              "active": true,
+              "exclude_users": [
+                "dave"
+              ]
+            }
+          },
+          {
+            "id": "ca-user",
+            "class": "identity",
+            "kind": "conditional_access",
+            "state": {
+              "active": true,
+              "include_users": [
+                "erin"
+              ],
+              "exclude_users": [
+                "erin"
+              ]
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e-alice-app",
+            "from": "alice",
+            "to": "app-portal",
+            "via": "conditional_access",
+            "requires": [
+              "ca-mfa"
+            ],
+            "workload": null
+          },
+          {
+            "id": "e-bob-app",
+            "from": "bob",
+            "to": "app-portal",
+            "via": "conditional_access",
+            "requires": [
+              "ca-mfa"
+            ],
+            "workload": null
+          },
+          {
+            "id": "e-dave-app",
+            "from": "dave",
+            "to": "app-portal",
+            "via": "conditional_access",
+            "requires": [
+              "ca-global"
+            ],
+            "workload": null
+          },
+          {
+            "id": "e-erin-app",
+            "from": "erin",
+            "to": "app-portal",
+            "via": "conditional_access",
+            "requires": [
+              "ca-user"
+            ],
+            "workload": null
+          }
+        ]
+      },
+      "expected_violations": 4,
+      "violations": [
+        {
+          "resource": "app-portal",
+          "principal": "alice",
+          "path": [
+            "e-alice-app"
+          ]
+        },
+        {
+          "resource": "app-portal",
+          "principal": "bob",
+          "path": [
+            "e-bob-app"
+          ]
+        },
+        {
+          "resource": "app-portal",
+          "principal": "dave",
+          "path": [
+            "e-dave-app"
+          ]
+        },
+        {
+          "resource": "app-portal",
+          "principal": "erin",
+          "path": [
+            "e-erin-app"
+          ]
+        }
+      ]
     }
   ]
 }

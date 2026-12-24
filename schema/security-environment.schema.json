@@ -56,7 +56,7 @@
       "properties": {
         "id": { "type": "string", "minLength": 1 },
         "class": { "enum": ["identity", "endpoint", "network", "cloud_permission", "workflow", "recovery"] },
-        "kind": { "type": "string", "description": "Evaluator semantics; core kinds: mfa_requirement, policy_active, edr_policy, group_restriction." },
+        "kind": { "type": "string", "description": "Evaluator semantics; core kinds: mfa_requirement, policy_active, edr_policy, group_restriction, conditional_access." },
         "state": { "type": "object" }
       }
     },

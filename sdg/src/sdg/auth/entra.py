@@ -15,6 +15,12 @@ Protocol and permission sources, verified against live Microsoft Learn on
   Least privileged delegated permission: AuditLog.Read.All (higher:
   Directory.Read.All). The signed-in user needs Reports Reader, Security
   Administrator, or Security Reader.
+- List group members (page updated 2025-07-23):
+  https://learn.microsoft.com/en-us/graph/api/group-list-members?view=graph-rest-1.0
+  Least privileged delegated permission: GroupMember.ReadBasic.All. The
+  operation is not transitive: group members can be groups, so nested
+  expansion is the caller's job. In v1.0 service principals are omitted
+  from the member list (known Graph issue).
 - Device code via a first-party public client (verified live 2026-12-23):
   the Azure CLI client id below accepts AuditLog.Read.All against
   /organizations. The Microsoft Graph PowerShell default client id
@@ -302,6 +308,25 @@ def fetch_ca_policies(
     """Fetch current Conditional Access policies (List conditionalAccessPolicies)."""
     return _fetch_paginated(
         "identity/conditionalAccess/policies", access_token, {"$top": str(top)}, max_pages, opener
+    )
+
+
+def fetch_group_members(
+    group_id: str,
+    access_token: str,
+    top: int = 999,
+    max_pages: int = 10,
+    opener: Opener | None = None,
+) -> list[dict[str, Any]]:
+    """Fetch the direct members of one group (List group members).
+
+    Least privileged delegated scope: GroupMember.ReadBasic.All. Members can
+    be users, devices, service principals, or other groups; the result keeps
+    @odata.type so callers can recurse into nested groups.
+    """
+    quoted = urllib.parse.quote(group_id, safe="")
+    return _fetch_paginated(
+        f"groups/{quoted}/members", access_token, {"$top": str(top)}, max_pages, opener
     )
 
 

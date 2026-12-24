@@ -5,6 +5,15 @@ capability, per track.
 
 ## Completed 2026-12-23 (post-scaffold)
 
+- `conditional_access` control kind in both tracks (adr/0007): Entra-style
+  include/exclude scope semantics in control state, exclusion ops for
+  drift simulation, conformance cases for the scope matrix.
+- Tenant baseline builder (`sdg/src/sdg/export/entra.py`,
+  `sdg entra-build-baseline`, `sdg entra-fetch-group-members`):
+  CA policies + group memberships become a scoped baseline IR with
+  resources and edges. Validated on the real tenant: 11 policies, 116
+  edges, 75-violation unenforced-reachability inventory from report-only
+  policies; 30-day replay against it ran with zero opening drift.
 - Delegated device-code login and read-only Graph fetches
   (`sdg/src/sdg/auth/entra.py`, `sdg entra-login`,
   `sdg entra-fetch-audit`, `sdg entra-fetch-ca`), validated against a
@@ -26,8 +35,9 @@ capability, per track.
 ## scme (Security Control Mutation Engine)
 
 1. More control kinds: firewall rule sets, backup immutability variants,
-   conditional access policy sets, application permission scopes. Each kind
-   needs a registry entry in a module pack and a conformance case.
+   application permission scopes. (`conditional_access` landed 2026-12-23,
+   adr/0007.) Each kind needs a registry entry in a module pack and a
+   conformance case.
 2. More invariants beyond protected_resources: least-privilege (no principal
    holds more permissions than its role declares), segregation of duties
    (approval and execution paths disjoint), recovery independence (backup
@@ -39,20 +49,21 @@ capability, per track.
 4. Mutation pack loading via entry points so community modules install
    without editing this repo.
 5. Provider adapters that export real environments into the IR: Microsoft
-   Entra (Conditional Access, group membership), Windows security policies,
-   firewall rule exports. Adapters write IR; the engine stays provider-agnostic.
+   Entra is done on the sdg side (`sdg/src/sdg/export/`, adr/0007); the
+   built baseline loads directly into scme for mutation analysis. Still
+   open: Windows security policies, firewall rule exports.
 6. YAML input once a YAML dependency is justified (see adr/0003).
 
 ## sdg (Security Drift Genealogy)
 
 1. More audit-log adapters: Group Policy reports and firewall config diffs,
    same contract as the Entra adapter (yield ChangeEvent objects; cite the
-   verified doc sources in the module docstring). Also a tenant export
-   builder that turns current Entra state (CA policies, group memberships)
-   into a baseline IR, which removes the cold-start need for downgrades.
-2. Full Conditional Access policy kind: replace the on/off projection with a
-   kind that evaluates conditions and grant controls, so genealogy can say
-   what a policy required, not just that it flipped.
+   verified doc sources in the module docstring).
+2. Full Conditional Access evaluation: the `conditional_access` kind covers
+   user/group scope and enforcement state. Still unmodeled: grant controls
+   (block vs mfa vs compliant device), locations, platforms, and risk
+   levels. Genealogy can say a policy flipped or re-scoped, not yet what it
+   required beyond on/off.
 3. Smarter joint-cause search: current enumeration caps at subset size 3.
    Replace with delta debugging on the apply side plus pairwise interaction
    detection for large histories.

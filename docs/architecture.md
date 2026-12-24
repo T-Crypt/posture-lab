@@ -84,10 +84,16 @@ Unknown control kinds are errors, not silent passes.
   (`adapters/entra.py`) converts Graph audit exports into events; its module
   docstring cites the verified documentation sources. CLI: `sdg entra-import`.
 - Delegated authentication lives in `sdg/src/sdg/auth/entra.py` (adr/0006):
-  stdlib device-code login plus read-only Graph fetches for audit entries and
-  CA policies. Tokens cache outside the repo (0600); tenant data lands in
-  gitignored `.tenant-data/`. CLI: `sdg entra-login`, `sdg entra-fetch-audit`,
-  `sdg entra-fetch-ca`.
+  stdlib device-code login plus read-only Graph fetches for audit entries,
+  CA policies, and group memberships. Tokens cache outside the repo (0600);
+  tenant data lands in gitignored `.tenant-data/`. CLI: `sdg entra-login`,
+  `sdg entra-fetch-audit`, `sdg entra-fetch-ca`,
+  `sdg entra-fetch-group-members`.
+- Baseline builders live in `sdg/src/sdg/export/` (adr/0007): pure functions
+  turning tenant exports into a SecurityEnvironment. The Entra builder maps
+  CA policies to `conditional_access` controls, applications to protected
+  resources, and group scope to per-user edges, so replay can evaluate real
+  CA history. CLI: `sdg entra-build-baseline`.
 - `replay.py` applies events to a cloned baseline, revalidates after every
   event, and evaluates every version.
 - `genealogy.py` answers four distinct questions:

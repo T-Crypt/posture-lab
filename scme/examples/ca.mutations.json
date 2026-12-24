@@ -1,0 +1,32 @@
+{
+  "mutations": [
+    {
+      "id": "c1",
+      "control": "ca-mfa",
+      "op": "disable",
+      "args": {},
+      "note": "turn the MFA policy off entirely"
+    },
+    {
+      "id": "c2",
+      "control": "ca-mfa",
+      "op": "add_excluded_group",
+      "args": { "group": "staff" },
+      "note": "exclude the staff group from the MFA policy"
+    },
+    {
+      "id": "c3",
+      "control": "ca-global",
+      "op": "add_excluded_user",
+      "args": { "user": "dave" },
+      "note": "exclude one user from the all-users policy"
+    },
+    {
+      "id": "c4",
+      "control": "ca-user",
+      "op": "add_excluded_user",
+      "args": { "user": "erin" },
+      "note": "exclude the only user the targeted policy covers"
+    }
+  ]
+}

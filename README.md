@@ -40,7 +40,13 @@ gitignored `.tenant-data/`, tokens in `~/.cache/posture-lab/`, adr/0006):
     PYTHONPATH=sdg/src python3 -m sdg entra-login
     PYTHONPATH=sdg/src python3 -m sdg entra-fetch-audit --days 30 --out .tenant-data/audit-real.json
     PYTHONPATH=sdg/src python3 -m sdg entra-fetch-ca --out .tenant-data/ca-real.json
+    PYTHONPATH=sdg/src python3 -m sdg entra-fetch-group-members --ca .tenant-data/ca-real.json --out .tenant-data/group-members-real.json
     PYTHONPATH=sdg/src python3 -m sdg entra-import --input .tenant-data/audit-real.json --out .tenant-data/events-real.jsonl
+    PYTHONPATH=sdg/src python3 -m sdg entra-build-baseline --ca .tenant-data/ca-real.json --group-members .tenant-data/group-members-real.json --out .tenant-data/baseline-real.json
+
+The built baseline models Conditional Access scope as guarded edges
+(adr/0007), so `replay` and `blame` over the fetched history evaluate real
+CA drift instead of running clean by construction.
 
 Install a package editable when you want the `scme` / `sdg` commands on PATH:
 

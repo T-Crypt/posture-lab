@@ -33,6 +33,22 @@ def _policy_active_effective(state: dict[str, Any], principal: Principal, edge: 
     return bool(state.get("active", False))
 
 
+def _conditional_access_effective(state: dict[str, Any], principal: Principal, edge: Edge) -> bool:
+    # Mirrors scme.modules.core.conditional_access_effective (adr/0007):
+    # exclusions win; empty include lists mean every principal.
+    if not state.get("active", False):
+        return False
+    if principal.id in state.get("exclude_users", []):
+        return False
+    if set(principal.groups) & set(state.get("exclude_groups", [])):
+        return False
+    include_users = state.get("include_users", [])
+    include_groups = state.get("include_groups", [])
+    if not include_users and not include_groups:
+        return True
+    return principal.id in include_users or bool(set(principal.groups) & set(include_groups))
+
+
 def _edr_effective(state: dict[str, Any], principal: Principal, edge: Edge) -> bool:
     if not state.get("active", False):
         return False
@@ -54,6 +70,7 @@ KIND_EFFECTIVE: dict[str, EffectiveFn] = {
     "policy_active": _policy_active_effective,
     "edr_policy": _edr_effective,
     "group_restriction": _group_restriction_effective,
+    "conditional_access": _conditional_access_effective,
 }
 
 

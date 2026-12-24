@@ -34,6 +34,30 @@ def policy_active_effective(state: dict[str, Any], principal: Principal, edge: E
     return bool(state.get("active", False))
 
 
+@register_kind("conditional_access")
+def conditional_access_effective(state: dict[str, Any], principal: Principal, edge: Edge) -> bool:
+    """Conditional access policy (adr/0007): active policies protect their scope.
+
+    Scope lives in state, Entra-style:
+
+    - exclude_users / exclude_groups win over everything.
+    - Empty include_users and include_groups means every principal.
+    - Otherwise the principal must be an included user or a member of an
+      included group.
+    """
+    if not state.get("active", False):
+        return False
+    if principal.id in state.get("exclude_users", []):
+        return False
+    if set(principal.groups) & set(state.get("exclude_groups", [])):
+        return False
+    include_users = state.get("include_users", [])
+    include_groups = state.get("include_groups", [])
+    if not include_users and not include_groups:
+        return True
+    return principal.id in include_users or bool(set(principal.groups) & set(include_groups))
+
+
 @register_kind("edr_policy")
 def edr_effective(state: dict[str, Any], principal: Principal, edge: Edge) -> bool:
     """EDR guards the edge unless the edge's workload is excluded."""
@@ -62,6 +86,7 @@ _PRIMARY_FLAG = {
     "policy_active": "active",
     "edr_policy": "active",
     "group_restriction": "default_deny",
+    "conditional_access": "active",
 }
 
 
@@ -97,6 +122,24 @@ def op_add_exclusion(state: dict[str, Any], args: dict[str, Any], control: Contr
     workload = _arg(args, "workload", "add_exclusion")
     new = dict(state)
     new["exclusions"] = list(state.get("exclusions", [])) + [workload]
+    return new
+
+
+@register_op("add_excluded_user")
+def op_add_excluded_user(state: dict[str, Any], args: dict[str, Any], control: Control) -> dict[str, Any]:
+    """Exclude one user from a conditional_access policy's scope."""
+    user = _arg(args, "user", "add_excluded_user")
+    new = dict(state)
+    new["exclude_users"] = list(state.get("exclude_users", [])) + [user]
+    return new
+
+
+@register_op("add_excluded_group")
+def op_add_excluded_group(state: dict[str, Any], args: dict[str, Any], control: Control) -> dict[str, Any]:
+    """Exclude one group from a conditional_access policy's scope."""
+    group = _arg(args, "group", "add_excluded_group")
+    new = dict(state)
+    new["exclude_groups"] = list(state.get("exclude_groups", [])) + [group]
     return new
 
 
