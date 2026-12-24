@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/social-preview.svg" alt="posture-lab: mutation testing and drift genealogy for security posture">
+</p>
+
 # posture-lab
 
 Research lab for security posture: two independent tracks that model and
@@ -48,6 +52,7 @@ Install a package editable when you want the `scme` / `sdg` commands on PATH:
 
 ## Layout
 
+    assets/                      social preview banner (SVG source and PNG)
     schema/                      IR JSON Schema and cross-track conformance cases
     scripts/                     conformance generator, cross-track drift bridge
     scme/                        Security Control Mutation Engine (src, tests, examples)
