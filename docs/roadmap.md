@@ -5,6 +5,12 @@ capability, per track.
 
 ## Completed 2026-12-23 (post-scaffold)
 
+- Mutation pack loading via entry points (roadmap scme #4):
+  `scme.modules.discover_packs()` imports every module published under the
+  `scme.packs` entry point group at package import, so a community pack
+  installs with pip and registers on the next `import scme`. Discovery is
+  stdlib (`importlib.metadata`), a broken pack raises `RegistryError` naming
+  it, and repeat calls are safe because imports are cached. adr/0010.
 - Optional YAML input (`scme/src/scme/io.py`, roadmap scme #6):
   `load_document` dispatches on the file suffix, so `.json` stays stdlib-only
   (adr/0003) while `.yaml`/`.yml` loads through pyyaml as an optional extra
@@ -149,7 +155,9 @@ disable); the heaviest active policy alone guards 29 reachability pairs.
    matter. The membership story already shows pair behavior (g1+g2); make it
    a first-class report. (Landed 2026-12-23: `scme pairs`, see Completed.)
 4. Mutation pack loading via entry points so community modules install
-   without editing this repo.
+   without editing this repo. (Landed 2026-12-23: `scme.modules.discover_packs()`
+   loads the `scme.packs` entry point group at import; a broken pack raises
+   `RegistryError` naming it. adr/0010. See Completed.)
 5. Provider adapters that export real environments into the IR: Microsoft
    Entra is done on the sdg side (`sdg/src/sdg/export/`, adr/0007); the
    built baseline loads directly into scme for mutation analysis. Still
@@ -205,5 +213,5 @@ disable); the heaviest active policy alone guards 29 reachability pairs.
    other (same environment shape, same invariant), which makes this mapping
    concrete to write down. (Mapped in adr/0008, 2026-12-23: revert is
    baseline-relative, mutation is absolute, the baseline value is the bridge;
-   conformance cases are the seam that enforces it. Building the integration
-   is still cross-track #1.)
+   conformance cases are the seam that enforces it. The integration landed as
+   cross-track #1, `scripts/drift_bridge.py`, so this item is complete.)

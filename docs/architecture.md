@@ -85,7 +85,8 @@ Unknown control kinds are errors, not silent passes.
   `expand_groups`, `set_state`, `replace_state` (controls), `add_group`,
   `remove_group` (principals), `add_edge`, `remove_edge` (environment); each
   control kind may register its own ops (for example `add_allow_protocol` for
-  firewalls, `add_scope_exemption` for app scopes).
+  firewalls, `add_scope_exemption` for app scopes). Community packs load from
+  the `scme.packs` entry point group at import (adr/0010).
 - Mutations target three kinds (adr/0004): `control` (default), `principal`,
   and `edge`. JSON mutation entries name the target with the kind key
   (`"control": ...`, `"principal": ...`, `"edge": ...`).

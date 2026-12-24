@@ -2,9 +2,10 @@
 
 A pack is a module that registers kinds and ops at import time. The core pack
 lives in scme.modules.core and is imported at the bottom of this file. To add
-a pack: write a module that calls register_kind / register_op (and the
-principal/env equivalents), then import it here (entry-point based loading is
-roadmap, docs/roadmap.md).
+a pack without editing this repo, publish it under the ``scme.packs`` entry
+point group (adr/0010); discover_packs() imports those entry points at startup.
+A pack is a module that calls register_kind / register_op (and the
+principal/env equivalents) at import time.
 
 Mutation targets come in three kinds (adr/0004): controls (state transforms),
 principals (group membership), and the environment itself (reachability
@@ -77,4 +78,30 @@ def register_env_op(name: str):
     return decorate
 
 
+PACK_ENTRY_POINT_GROUP = "scme.packs"
+
+
+def discover_packs() -> list[str]:
+    """Import the packs published under the ``scme.packs`` entry point group.
+
+    A pack registers its kinds and ops at import time, so loading an entry
+    point is the whole handshake (adr/0010). Discovery uses stdlib
+    importlib.metadata, keeping the core stdlib-only; a pack may depend on
+    whatever it likes. Returns the loaded pack names. Calling it twice is
+    safe: module imports are cached, so nothing re-registers.
+    """
+    from importlib import metadata
+
+    loaded = []
+    for entry in metadata.entry_points(group=PACK_ENTRY_POINT_GROUP):
+        try:
+            entry.load()
+        except Exception as exc:
+            raise RegistryError(f"pack {entry.name!r} failed to load: {exc}") from exc
+        loaded.append(entry.name)
+    return loaded
+
+
 from scme.modules import core  # noqa: F401  (core pack registers itself)
+
+discover_packs()

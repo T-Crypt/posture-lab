@@ -29,9 +29,16 @@ Without installing: prefix with `PYTHONPATH=src`. After
 
 Control kinds and mutation ops are registered packs in
 `src/scme/modules/`. The registries (`EFFECTIVE_FOR`, `MUTATION_OPS`,
-`PRINCIPAL_OPS`, `ENV_OPS`) are the plugin surface. Mutations target
-controls, principals (group membership), or edges (reachability);
-see `../docs/adr/0004-people-and-reachability-targets.md`.
+`PRINCIPAL_OPS`, `ENV_OPS`) are the plugin surface. To add a pack without
+editing this repo, publish it under the `scme.packs` entry point group and
+install it; `scme.modules.discover_packs()` loads those entry points at import
+(adr/0010):
+
+    [project.entry-points."scme.packs"]
+    mypack = "mypack.packs"
+
+Mutations target controls, principals (group membership), or edges
+(reachability); see `../docs/adr/0004-people-and-reachability-targets.md`.
 Semantics and the cross-track contract live in `../docs/architecture.md`
 and `../schema/`.
 
