@@ -14,6 +14,12 @@ capability, per track.
   resources and edges. Validated on the real tenant: 11 policies, 116
   edges, 75-violation unenforced-reachability inventory from report-only
   policies; 30-day replay against it ran with zero opening drift.
+- `scme minimize` command wired into the CLI, and `minimize()` is now
+  baseline-aware: on an environment that already violates (a report-only
+  inventory), it reduces against newly opened violations instead of
+collapsing to empty. First essentiality/minimize pass over the real
+  baseline: 7 of 11 CA policies load-bearing, 4 report-only (no-ops to
+disable); the heaviest active policy alone guards 29 reachability pairs.
 - Delegated device-code login and read-only Graph fetches
   (`sdg/src/sdg/auth/entra.py`, `sdg entra-login`,
   `sdg entra-fetch-audit`, `sdg entra-fetch-ca`), validated against a

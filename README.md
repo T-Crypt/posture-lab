@@ -29,6 +29,7 @@ Run the engines against the bundled examples:
     PYTHONPATH=scme/src python3 -m scme check scme/examples/baseline.env.json
     PYTHONPATH=scme/src python3 -m scme mutate --env scme/examples/baseline.env.json --mutations scme/examples/mutations.json
     PYTHONPATH=scme/src python3 -m scme essential scme/examples/baseline.env.json
+    PYTHONPATH=scme/src python3 -m scme minimize scme/examples/baseline.env.json
 
     PYTHONPATH=sdg/src python3 -m sdg replay --env sdg/examples/baseline.env.json --events sdg/examples/audit.jsonl
     PYTHONPATH=sdg/src python3 -m sdg blame --env sdg/examples/baseline.env.json --events sdg/examples/audit.jsonl

@@ -4,6 +4,7 @@ Commands:
     scme check <env>                          baseline invariants
     scme mutate --env <env> --mutations <f>   apply mutations, report violations
     scme essential <env>                      per-control essentiality
+    scme minimize <env>                       minimal disable-set that still violates
 
 Exit codes: 0 clean/informational, 1 violations found, 2 error.
 """
@@ -17,11 +18,11 @@ from typing import Any
 
 from scme import __version__
 from scme.essential import essentiality
-from scme.evaluator import report
+from scme.evaluator import evaluate, report
 from scme.minimize import minimize
 from scme.model import ModelError, SecurityEnvironment
 from scme.modules import RegistryError
-from scme.mutations import apply_mutations, load_mutations
+from scme.mutations import Mutation, apply_mutations, load_mutations
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -47,6 +48,13 @@ def build_parser() -> argparse.ArgumentParser:
     p_essential.add_argument("env", help="path to a SecurityEnvironment JSON file")
     p_essential.add_argument("--json", action="store_true", help="machine-readable output")
     p_essential.set_defaults(func=_cmd_essential)
+
+    p_minimize = sub.add_parser(
+        "minimize", help="minimal disable-set whose removal still violates"
+    )
+    p_minimize.add_argument("env", help="path to a SecurityEnvironment JSON file")
+    p_minimize.add_argument("--json", action="store_true", help="machine-readable output")
+    p_minimize.set_defaults(func=_cmd_minimize)
 
     return parser
 
@@ -126,6 +134,61 @@ def _cmd_essential(args: argparse.Namespace) -> int:
         lines.append(
             f"{row['control']:<20} {row['class']:<16} {row['kind']:<20} {disabled:>9}  {bearing}"
         )
+    _emit(payload, args.json, "\n".join(lines))
+    return 0
+
+
+def _cmd_minimize(args: argparse.Namespace) -> int:
+    env = SecurityEnvironment.load(args.env)
+    mutations = [
+        Mutation(
+            target=control.id,
+            target_kind="control",
+            op="disable",
+            args={},
+            id=f"disable {control.id}",
+        )
+        for control in sorted(env.controls, key=lambda c: c.id)
+    ]
+    # Baseline-aware: an environment that already violates (report-only
+    # reachability inventory, adr/0007) minimizes against newly opened
+    # violations, not its pre-existing state.
+    minimal = minimize(env, mutations, baseline=env)
+    if not minimal:
+        _emit(
+            {
+                "environment": env.meta.get("name"),
+                "minimal_violating_subset": [],
+                "note": "disabling every control opens no violation beyond the baseline",
+            },
+            args.json,
+            "disabling every control opens no violation beyond the baseline; "
+            "no control is essential",
+        )
+        return 0
+
+    from scme.minimize import violation_key
+
+    base_keys = {violation_key(v) for v in evaluate(env)}
+    mutated = apply_mutations(env, minimal)
+    new_violations = [
+        v.to_dict() for v in evaluate(mutated) if violation_key(v) not in base_keys
+    ]
+    payload = {
+        "environment": env.meta.get("name"),
+        "full_set_size": len(mutations),
+        "minimal_violating_subset": [m.label for m in minimal],
+        "new_violations_at_minimal_set": len(new_violations),
+        "violations": new_violations,
+    }
+    lines = [
+        f"environment: {env.meta.get('name')}",
+        f"full disable-set: {len(mutations)} controls",
+        f"minimal violating subset: {len(minimal)} controls",
+    ]
+    for m in minimal:
+        lines.append(f"  {m.label}")
+    lines.append(f"new violations beyond baseline at that set: {len(new_violations)}")
     _emit(payload, args.json, "\n".join(lines))
     return 0
 
