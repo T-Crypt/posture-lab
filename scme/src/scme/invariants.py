@@ -25,6 +25,12 @@ Invariants shipped:
   entitlement; reaching a permission it does not hold is shadow access. Only
   principals that declare permissions are audited, so environments without
   permission data are unaffected.
+- recovery_independence: a resource that declares `backup_of` must have its
+  recovery edges (edges reaching it) guarded by at least one control the
+  primary's edges do not require. A recovery edge guarded only by controls the
+  primary also requires depends entirely on the primary: weakening them to
+  reach the primary also opens recovery. Environments without `backup_of`
+  links are unaffected.
 
 Findings are deterministic: resources and principals are visited in file
 order and set-valued output is sorted.
@@ -290,4 +296,48 @@ def _least_privilege(
                     extra={"permission": perm, "kind": "shadow"},
                 )
             )
+    return findings
+
+
+@invariant("recovery_independence")
+def _recovery_independence(
+    env: SecurityEnvironment, baseline: SecurityEnvironment | None
+) -> list[Finding]:
+    """A backup's recovery path must not be guarded solely by the primary's controls.
+
+    For each resource that declares `backup_of`, every edge reaching the backup
+    (a recovery edge) whose required controls are all also required by some edge
+    reaching the primary depends entirely on the primary's controls: weakening
+    them to reach the primary also opens recovery. A recovery edge with at least
+    one backup-specific guard (not required by any primary edge) is independent.
+    """
+    findings: list[Finding] = []
+    for resource in env.resources:
+        primary_id = resource.backup_of
+        if primary_id is None or primary_id == resource.id:
+            continue
+        primary_controls: set[str] = set()
+        for edge in env.edges:
+            if edge.to == primary_id:
+                primary_controls.update(edge.requires)
+        for edge in env.edges:
+            if edge.to != resource.id or not edge.requires:
+                continue  # unguarded recovery is protected_resources' concern
+            if set(edge.requires) <= primary_controls:
+                findings.append(
+                    Finding(
+                        invariant="recovery_independence",
+                        detail=(
+                            f"recovery edge {edge.id} to backup {resource.id} is guarded "
+                            f"only by controls {sorted(edge.requires)} that also guard "
+                            f"primary {primary_id}; recovery is not independent"
+                        ),
+                        resource=resource.id,
+                        extra={
+                            "primary": primary_id,
+                            "edge": edge.id,
+                            "shared_controls": sorted(edge.requires),
+                        },
+                    )
+                )
     return findings

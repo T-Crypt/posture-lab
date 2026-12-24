@@ -40,12 +40,14 @@ class Resource:
     type: str = "management_plane"
     protection: str = "required"
     admin_groups: list[str] = field(default_factory=list)
+    backup_of: str | None = None
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Resource:
         return cls(id=_req_str(data, "id", "resource"), type=data.get("type", "management_plane"),
                    protection=data.get("protection", "required"),
-                   admin_groups=list(data.get("admin_groups", [])))
+                   admin_groups=list(data.get("admin_groups", [])),
+                   backup_of=data.get("backup_of"))
 
 
 @dataclass
@@ -130,6 +132,12 @@ class SecurityEnvironment:
             for cid in edge.requires:
                 if cid not in control_ids:
                     raise DriftError(f"edge {edge.id!r}: unknown required control {cid!r}")
+        resource_ids = {r.id for r in self.resources}
+        for resource in self.resources:
+            if resource.backup_of is not None and resource.backup_of not in resource_ids:
+                raise DriftError(
+                    f"resource {resource.id!r}: unknown backup_of {resource.backup_of!r}"
+                )
 
     def validate(self) -> None:
         """Public structural validation; call after applying events."""
@@ -142,7 +150,7 @@ class SecurityEnvironment:
             "meta": dict(self.meta),
             "principals": [{"id": p.id, "type": p.type, "groups": list(p.groups)} for p in self.principals],
             "resources": [{"id": r.id, "type": r.type, "protection": r.protection,
-                           "admin_groups": list(r.admin_groups)} for r in self.resources],
+                           "admin_groups": list(r.admin_groups), "backup_of": r.backup_of} for r in self.resources],
             "controls": [{"id": c.id, "class": c.control_class, "kind": c.kind,
                           "state": copy.deepcopy(c.state)} for c in self.controls],
             "edges": [{"id": e.id, "from": e.from_, "to": e.to, "via": e.via,

@@ -45,7 +45,8 @@
             "protection": "required",
             "admin_groups": [
               "it-admins"
-            ]
+            ],
+            "backup_of": null
           },
           {
             "id": "backup-vault",
@@ -53,7 +54,8 @@
             "protection": "required",
             "admin_groups": [
               "backup-admins"
-            ]
+            ],
+            "backup_of": null
           }
         ],
         "controls": [
@@ -189,7 +191,8 @@
             "protection": "required",
             "admin_groups": [
               "it-admins"
-            ]
+            ],
+            "backup_of": null
           },
           {
             "id": "backup-vault",
@@ -197,7 +200,8 @@
             "protection": "required",
             "admin_groups": [
               "backup-admins"
-            ]
+            ],
+            "backup_of": null
           }
         ],
         "controls": [
@@ -335,7 +339,8 @@
             "protection": "required",
             "admin_groups": [
               "it-admins"
-            ]
+            ],
+            "backup_of": null
           },
           {
             "id": "backup-vault",
@@ -343,7 +348,8 @@
             "protection": "required",
             "admin_groups": [
               "backup-admins"
-            ]
+            ],
+            "backup_of": null
           }
         ],
         "controls": [
@@ -480,7 +486,8 @@
             "protection": "required",
             "admin_groups": [
               "it-admins"
-            ]
+            ],
+            "backup_of": null
           },
           {
             "id": "backup-vault",
@@ -488,7 +495,8 @@
             "protection": "required",
             "admin_groups": [
               "backup-admins"
-            ]
+            ],
+            "backup_of": null
           }
         ],
         "controls": [
@@ -626,7 +634,8 @@
             "protection": "required",
             "admin_groups": [
               "it-admins"
-            ]
+            ],
+            "backup_of": null
           },
           {
             "id": "backup-vault",
@@ -634,7 +643,8 @@
             "protection": "required",
             "admin_groups": [
               "backup-admins"
-            ]
+            ],
+            "backup_of": null
           }
         ],
         "controls": [
@@ -772,7 +782,8 @@
             "protection": "required",
             "admin_groups": [
               "it-admins"
-            ]
+            ],
+            "backup_of": null
           },
           {
             "id": "backup-vault",
@@ -780,7 +791,8 @@
             "protection": "required",
             "admin_groups": [
               "backup-admins"
-            ]
+            ],
+            "backup_of": null
           }
         ],
         "controls": [
@@ -936,7 +948,8 @@
             "protection": "required",
             "admin_groups": [
               "it-admins"
-            ]
+            ],
+            "backup_of": null
           },
           {
             "id": "backup-vault",
@@ -944,7 +957,8 @@
             "protection": "required",
             "admin_groups": [
               "backup-admins"
-            ]
+            ],
+            "backup_of": null
           }
         ],
         "controls": [
@@ -1101,7 +1115,8 @@
             "protection": "required",
             "admin_groups": [
               "it-admins"
-            ]
+            ],
+            "backup_of": null
           },
           {
             "id": "backup-vault",
@@ -1109,7 +1124,8 @@
             "protection": "required",
             "admin_groups": [
               "backup-admins"
-            ]
+            ],
+            "backup_of": null
           }
         ],
         "controls": [
@@ -1268,7 +1284,8 @@
             "protection": "required",
             "admin_groups": [
               "it-admins"
-            ]
+            ],
+            "backup_of": null
           },
           {
             "id": "backup-vault",
@@ -1276,7 +1293,8 @@
             "protection": "required",
             "admin_groups": [
               "backup-admins"
-            ]
+            ],
+            "backup_of": null
           }
         ],
         "controls": [
@@ -1431,7 +1449,8 @@
             "protection": "required",
             "admin_groups": [
               "it-admins"
-            ]
+            ],
+            "backup_of": null
           },
           {
             "id": "backup-vault",
@@ -1439,7 +1458,8 @@
             "protection": "required",
             "admin_groups": [
               "backup-admins"
-            ]
+            ],
+            "backup_of": null
           }
         ],
         "controls": [
@@ -1596,7 +1616,8 @@
             "protection": "required",
             "admin_groups": [
               "it-admins"
-            ]
+            ],
+            "backup_of": null
           },
           {
             "id": "backup-vault",
@@ -1604,7 +1625,8 @@
             "protection": "required",
             "admin_groups": [
               "backup-admins"
-            ]
+            ],
+            "backup_of": null
           }
         ],
         "controls": [
@@ -1757,7 +1779,8 @@
             "protection": "required",
             "admin_groups": [
               "it-admins"
-            ]
+            ],
+            "backup_of": null
           },
           {
             "id": "backup-vault",
@@ -1765,7 +1788,8 @@
             "protection": "required",
             "admin_groups": [
               "backup-admins"
-            ]
+            ],
+            "backup_of": null
           }
         ],
         "controls": [
@@ -1920,7 +1944,8 @@
             "protection": "required",
             "admin_groups": [
               "it-admins"
-            ]
+            ],
+            "backup_of": null
           },
           {
             "id": "backup-vault",
@@ -1928,7 +1953,8 @@
             "protection": "required",
             "admin_groups": [
               "backup-admins"
-            ]
+            ],
+            "backup_of": null
           }
         ],
         "controls": [
@@ -2111,7 +2137,8 @@
             "protection": "required",
             "admin_groups": [
               "it-admins"
-            ]
+            ],
+            "backup_of": null
           },
           {
             "id": "backup-vault",
@@ -2119,7 +2146,8 @@
             "protection": "required",
             "admin_groups": [
               "backup-admins"
-            ]
+            ],
+            "backup_of": null
           }
         ],
         "controls": [
@@ -2293,7 +2321,8 @@
             "protection": "required",
             "admin_groups": [
               "it-admins"
-            ]
+            ],
+            "backup_of": null
           },
           {
             "id": "backup-vault",
@@ -2301,7 +2330,8 @@
             "protection": "required",
             "admin_groups": [
               "backup-admins"
-            ]
+            ],
+            "backup_of": null
           }
         ],
         "controls": [
@@ -2475,7 +2505,8 @@
             "id": "app-portal",
             "type": "application",
             "protection": "required",
-            "admin_groups": []
+            "admin_groups": [],
+            "backup_of": null
           }
         ],
         "controls": [
@@ -2603,7 +2634,8 @@
             "id": "app-portal",
             "type": "application",
             "protection": "required",
-            "admin_groups": []
+            "admin_groups": [],
+            "backup_of": null
           }
         ],
         "controls": [
@@ -2763,7 +2795,8 @@
             "id": "app-portal",
             "type": "application",
             "protection": "required",
-            "admin_groups": []
+            "admin_groups": [],
+            "backup_of": null
           }
         ],
         "controls": [
@@ -2926,7 +2959,8 @@
             "id": "app-portal",
             "type": "application",
             "protection": "required",
-            "admin_groups": []
+            "admin_groups": [],
+            "backup_of": null
           }
         ],
         "controls": [
@@ -3075,7 +3109,8 @@
             "id": "app-portal",
             "type": "application",
             "protection": "required",
-            "admin_groups": []
+            "admin_groups": [],
+            "backup_of": null
           }
         ],
         "controls": [
@@ -3224,7 +3259,8 @@
             "id": "app-portal",
             "type": "application",
             "protection": "required",
-            "admin_groups": []
+            "admin_groups": [],
+            "backup_of": null
           }
         ],
         "controls": [
@@ -3378,7 +3414,8 @@
             "id": "app-portal",
             "type": "application",
             "protection": "required",
-            "admin_groups": []
+            "admin_groups": [],
+            "backup_of": null
           }
         ],
         "controls": [
@@ -3558,7 +3595,8 @@
             "protection": "required",
             "admin_groups": [
               "it-admins"
-            ]
+            ],
+            "backup_of": null
           },
           {
             "id": "backup-vault",
@@ -3566,7 +3604,8 @@
             "protection": "required",
             "admin_groups": [
               "backup-admins"
-            ]
+            ],
+            "backup_of": null
           }
         ],
         "controls": [
@@ -3711,7 +3750,8 @@
             "protection": "required",
             "admin_groups": [
               "it-admins"
-            ]
+            ],
+            "backup_of": null
           },
           {
             "id": "backup-vault",
@@ -3719,7 +3759,8 @@
             "protection": "required",
             "admin_groups": [
               "backup-admins"
-            ]
+            ],
+            "backup_of": null
           }
         ],
         "controls": [
@@ -3882,7 +3923,8 @@
             "protection": "required",
             "admin_groups": [
               "it-admins"
-            ]
+            ],
+            "backup_of": null
           },
           {
             "id": "backup-vault",
@@ -3890,7 +3932,8 @@
             "protection": "required",
             "admin_groups": [
               "backup-admins"
-            ]
+            ],
+            "backup_of": null
           }
         ],
         "controls": [
@@ -4055,7 +4098,8 @@
             "protection": "required",
             "admin_groups": [
               "it-admins"
-            ]
+            ],
+            "backup_of": null
           },
           {
             "id": "backup-vault",
@@ -4063,7 +4107,8 @@
             "protection": "required",
             "admin_groups": [
               "backup-admins"
-            ]
+            ],
+            "backup_of": null
           }
         ],
         "controls": [
@@ -4226,7 +4271,8 @@
             "protection": "required",
             "admin_groups": [
               "it-admins"
-            ]
+            ],
+            "backup_of": null
           },
           {
             "id": "backup-vault",
@@ -4234,7 +4280,8 @@
             "protection": "required",
             "admin_groups": [
               "backup-admins"
-            ]
+            ],
+            "backup_of": null
           }
         ],
         "controls": [
@@ -4399,7 +4446,8 @@
             "protection": "required",
             "admin_groups": [
               "it-admins"
-            ]
+            ],
+            "backup_of": null
           },
           {
             "id": "backup-vault",
@@ -4407,7 +4455,8 @@
             "protection": "required",
             "admin_groups": [
               "backup-admins"
-            ]
+            ],
+            "backup_of": null
           }
         ],
         "controls": [
@@ -4568,7 +4617,8 @@
             "protection": "required",
             "admin_groups": [
               "it-admins"
-            ]
+            ],
+            "backup_of": null
           },
           {
             "id": "backup-vault",
@@ -4576,7 +4626,8 @@
             "protection": "required",
             "admin_groups": [
               "backup-admins"
-            ]
+            ],
+            "backup_of": null
           }
         ],
         "controls": [

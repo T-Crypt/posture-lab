@@ -5,6 +5,14 @@ capability, per track.
 
 ## Completed 2026-12-23 (post-scaffold)
 
+- Recovery-independence invariant (`scme/src/scme/invariants.py`, roadmap scme
+  #2 remainder): added a `backup_of` link (optional, validated to reference an
+  existing resource) to the `posture/v0` Resource IR in both tracks and in the
+  JSON schema, and implemented the `recovery_independence` invariant. It flags a
+  recovery edge (an edge reaching a backup) whose guards are all shared with the
+  primary's controls, because such recovery depends entirely on the primary;
+  a recovery edge with a backup-specific guard is independent. Silent when no
+  resource declares `backup_of`.
 - Field-level revert (`sdg/src/sdg/genealogy.py`, roadmap sdg #4):
   `minimal_field_revert` splits one change event into its individually
   revertible fields (control state keys, principal group changes, edge
@@ -117,9 +125,9 @@ disable); the heaviest active policy alone guards 29 reachability pairs.
    (approval and execution paths disjoint), recovery independence (backup
    restore path does not depend on the primary path's controls).
    (Least-privilege, segregation-of-duties, and admin-reachability landed
-   2026-12-23 as `scme invariants`, see Completed. Recovery independence is
-   still open: it needs a backup-to-primary link in the IR, which the current
-   model has no field for.)
+   2026-12-23 as `scme invariants`, see Completed. Recovery independence was
+   the last item: it added a `backup_of` link to the IR and the
+   `recovery_independence` invariant, see Completed.)
 3. Pairwise minimization: when single-disable essentiality shows a control is
    redundant alone, test it against each partner to find the pairs that
    matter. The membership story already shows pair behavior (g1+g2); make it

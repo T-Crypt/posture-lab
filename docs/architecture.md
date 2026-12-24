@@ -17,7 +17,8 @@ Full field reference: `schema/security-environment.schema.json`.
 - **Resource**: a protected thing (management plane, data, backup, network,
   application). `protection: required` opts it into the invariant.
   `admin_groups` lists groups whose members are legitimate for the resource
-  and are skipped by evaluation.
+  and are skipped by evaluation. `backup_of` (optional) names the primary
+  resource this one backs up; the recovery_independence invariant audits it.
 - **Control**: a defensive control with a `class` (identity, endpoint,
   network, cloud_permission, workflow, recovery), a `kind` (evaluator
   semantics), and free-form `state`.
@@ -60,8 +61,10 @@ registered `(env, baseline) -> findings` function. Alongside it ship
 `admin_reachability` (a required resource's declared admins must be able to
 reach it), `separation_of_duties` (no principal holds both an approval-gated
 and an execution-gated open path to a resource; approval edges are guarded by
-workflow-class controls), and `least_privilege` (a principal's reachable
-permissions must not exceed the permissions it holds).
+workflow-class controls), `least_privilege` (a principal's reachable
+permissions must not exceed the permissions it holds), and
+`recovery_independence` (a recovery edge to a resource that declares
+`backup_of` must not be guarded solely by controls the primary also requires).
 
 Unknown control kinds are errors, not silent passes.
 

@@ -33,6 +33,7 @@ def test_fixture_registers_all_invariants():
         "admin_reachability",
         "least_privilege",
         "protected_resources",
+        "recovery_independence",
         "separation_of_duties",
     ]
 
@@ -71,6 +72,8 @@ def test_fixture_least_privilege_stale_and_shadow():
 
 def test_fixture_report_counts():
     result = report_invariants(_fixture())
+    # counts_by_invariant lists only invariants that produced findings; the
+    # fixture declares no backup_of links, so recovery_independence is absent.
     assert result["counts_by_invariant"] == {
         "admin_reachability": 1,
         "least_privilege": 2,
@@ -185,6 +188,69 @@ def test_least_privilege_clean_when_held_matches_reachable():
         edges=[Edge(id="e", from_="u", to="app", via="x", requires=[], grants=["read"])],
     )
     assert check_invariants(env, names=["least_privilege"]) == []
+
+
+# --- recovery_independence (roadmap scme #2 remainder) ---
+
+
+def test_recovery_independence_flags_shared_guard():
+    # The recovery edge to the backup is guarded only by the control that also
+    # guards the primary, so recovery depends entirely on the primary's controls.
+    env = _env(
+        principals=[Principal(id="admin", groups=["ops"]), Principal(id="svc", groups=[])],
+        resources=[
+            Resource(id="primary", type="data", protection="required", admin_groups=["ops"]),
+            Resource(
+                id="backup", type="backup", protection="required",
+                admin_groups=["ops"], backup_of="primary",
+            ),
+        ],
+        controls=[Control(id="fw", control_class="network", kind="firewall", state={"active": True})],
+        edges=[
+            Edge(id="e-primary", from_="admin", to="primary", via="smb", requires=["fw"]),
+            Edge(id="e-recover", from_="svc", to="backup", via="restore", requires=["fw"]),
+        ],
+    )
+    findings = check_invariants(env, names=["recovery_independence"])
+    assert len(findings) == 1
+    assert findings[0].resource == "backup"
+    assert findings[0].extra["edge"] == "e-recover"
+    assert findings[0].extra["primary"] == "primary"
+    assert findings[0].extra["shared_controls"] == ["fw"]
+
+
+def test_recovery_independence_clean_with_independent_guard():
+    # The recovery edge has a backup-specific guard the primary does not use, so
+    # recovery stays guarded even if the primary's controls are weakened.
+    env = _env(
+        principals=[Principal(id="admin", groups=["ops"]), Principal(id="svc", groups=[])],
+        resources=[
+            Resource(id="primary", type="data", protection="required", admin_groups=["ops"]),
+            Resource(
+                id="backup", type="backup", protection="required",
+                admin_groups=["ops"], backup_of="primary",
+            ),
+        ],
+        controls=[
+            Control(id="fw", control_class="network", kind="firewall", state={"active": True}),
+            Control(id="imm", control_class="recovery", kind="backup_immutability", state={"immutable": True}),
+        ],
+        edges=[
+            Edge(id="e-primary", from_="admin", to="primary", via="smb", requires=["fw"]),
+            Edge(id="e-recover", from_="svc", to="backup", via="restore", requires=["imm"]),
+        ],
+    )
+    assert check_invariants(env, names=["recovery_independence"]) == []
+
+
+def test_recovery_independence_silent_without_backup_links():
+    # No resource declares backup_of, so there is nothing to audit.
+    env = _env(
+        principals=[Principal(id="admin", groups=["ops"])],
+        resources=[Resource(id="primary", type="data", protection="required", admin_groups=["ops"])],
+        edges=[Edge(id="e", from_="admin", to="primary", via="smb", requires=[])],
+    )
+    assert check_invariants(env, names=["recovery_independence"]) == []
 
 
 # --- registry and CLI ---

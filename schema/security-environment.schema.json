@@ -51,6 +51,11 @@
           "type": "array",
           "items": { "type": "string" },
           "description": "Principals in these groups are legitimate for this resource and skipped by the protected-resource invariant."
+        },
+        "backup_of": {
+          "type": ["string", "null"],
+          "default": null,
+          "description": "Id of the primary resource this one backs up, when it is a backup. Used by the recovery_independence invariant."
         }
       }
     },

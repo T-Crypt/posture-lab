@@ -61,6 +61,7 @@ class Resource:
     type: str
     protection: str = "required"
     admin_groups: list[str] = field(default_factory=list)
+    backup_of: str | None = None
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Resource:
@@ -71,7 +72,13 @@ class Resource:
         protection = data.get("protection", "required")
         if protection not in PROTECTION_LEVELS:
             raise ModelError(f"resource {rid!r}: unknown protection {protection!r}")
-        return cls(id=rid, type=rtype, protection=protection, admin_groups=list(data.get("admin_groups", [])))
+        return cls(
+            id=rid,
+            type=rtype,
+            protection=protection,
+            admin_groups=list(data.get("admin_groups", [])),
+            backup_of=data.get("backup_of"),
+        )
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -79,6 +86,7 @@ class Resource:
             "type": self.type,
             "protection": self.protection,
             "admin_groups": list(self.admin_groups),
+            "backup_of": self.backup_of,
         }
 
 
@@ -199,6 +207,12 @@ class SecurityEnvironment:
             for cid in edge.requires:
                 if cid not in control_ids:
                     raise ModelError(f"edge {edge.id!r}: unknown required control {cid!r}")
+        resource_ids = {r.id for r in self.resources}
+        for resource in self.resources:
+            if resource.backup_of is not None and resource.backup_of not in resource_ids:
+                raise ModelError(
+                    f"resource {resource.id!r}: unknown backup_of {resource.backup_of!r}"
+                )
 
     def validate(self) -> None:
         """Public structural validation; call after mutating an environment."""

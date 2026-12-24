@@ -50,6 +50,21 @@ def test_unknown_required_control_rejected():
         SecurityEnvironment.from_dict(data)
 
 
+def test_unknown_backup_of_rejected():
+    data = load_example().to_dict()
+    data["resources"][0]["backup_of"] = "nowhere"
+    with pytest.raises(ModelError, match="unknown backup_of"):
+        SecurityEnvironment.from_dict(data)
+
+
+def test_backup_of_round_trips():
+    data = load_example().to_dict()
+    data["resources"][1]["backup_of"] = data["resources"][0]["id"]
+    env = SecurityEnvironment.from_dict(data)
+    assert env.resources[1].backup_of == env.resources[0].id
+    assert env.to_dict()["resources"][1]["backup_of"] == env.resources[0].id
+
+
 def test_duplicate_control_id_rejected():
     data = load_example().to_dict()
     data["controls"].append(dict(data["controls"][0]))
