@@ -81,3 +81,14 @@ where an event touched more than one field. The restore plan reports it as a
 above is unchanged: field-level revert is still baseline-relative, and the
 whole-target revert remains the reference equivalence for the conformance
 seam.
+
+## Update (2026-12-23, integration landed)
+
+Cross-track #1 is built as `scripts/drift_bridge.py`. It converts an sdg
+ChangeEvent drift history into the scme mutations that reproduce it: control
+updates become `replace_state` (the exact counterpart to sdg's whole-state
+replace), principal group changes map to the same add/remove_group ops, and
+edge create/delete map to add_edge/remove_edge. Its `verify` mode replays a
+drift both ways and asserts the two environments are equal, which is the
+mapping above made executable. The bridge lives at repo level and imports both
+packages, so neither package depends on the other (adr/0001 holds).

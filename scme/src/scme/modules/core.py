@@ -225,6 +225,17 @@ def op_set_state(state: dict[str, Any], args: dict[str, Any], control: Control) 
     return new
 
 
+@register_op("replace_state")
+def op_replace_state(state: dict[str, Any], args: dict[str, Any], control: Control) -> dict[str, Any]:
+    """Replace the control's entire state with an exact value (no merge).
+
+    The counterpart to sdg's whole-state replace in drift replay: the result is
+    exactly the given state, dropping any key the previous state had that the new
+    state does not. Use set_state to override individual keys instead.
+    """
+    return dict(_arg(args, "state", "replace_state"))
+
+
 # --- mutation ops: principals and environment (adr/0004) ---
 
 

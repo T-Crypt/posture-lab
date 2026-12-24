@@ -60,6 +60,21 @@ def test_set_state_overrides_arbitrary_keys():
     assert env.control("backup-isolation").state == {"active": False, "extra": 1}  # type: ignore[union-attr]
 
 
+def test_replace_state_drops_keys_set_state_would_keep():
+    # set_state merges, so a key absent from the override survives; replace_state
+    # sets the state exactly and drops it. This is the drift-replay counterpart of
+    # sdg's whole-state replace (adr/0008): the result is exactly the new state.
+    seeded = [mutation("backup-isolation", "replace_state", {"state": {"active": True, "extra": 1}}, mid="seed")]
+    merged = apply_mutations(
+        baseline(), seeded + [mutation("backup-isolation", "set_state", {"state": {"active": False}}, mid="m")]
+    )
+    replaced = apply_mutations(
+        baseline(), seeded + [mutation("backup-isolation", "replace_state", {"state": {"active": False}}, mid="m")]
+    )
+    assert merged.control("backup-isolation").state == {"active": False, "extra": 1}  # type: ignore[union-attr]
+    assert replaced.control("backup-isolation").state == {"active": False}  # type: ignore[union-attr]
+
+
 def test_unknown_op_lists_registered_ops():
     with pytest.raises(RegistryError, match="registered ops"):
         apply_mutations(baseline(), [mutation("ca-mfa", "vaporize")])

@@ -5,6 +5,15 @@ capability, per track.
 
 ## Completed 2026-12-23 (post-scaffold)
 
+- Cross-track drift bridge (`scripts/drift_bridge.py`, roadmap cross-track #1):
+  a repo-level module that converts an sdg ChangeEvent drift history into the
+  scme mutations that reproduce it, plus a `verify` mode that replays the drift
+  both ways and proves the two environments agree. scme's mutation analysis can
+  now run over real drift without either package depending on the other. A
+  cross-track test pins the equivalence for every fixture story, the purity, and
+  the one limitation (control create has no scme counterpart). Added scme's
+  `replace_state` mutation op (exact state replacement) as the faithful
+  counterpart to sdg's whole-state replace.
 - Recovery-independence invariant (`scme/src/scme/invariants.py`, roadmap scme
   #2 remainder): added a `backup_of` link (optional, validated to reference an
   existing resource) to the `posture/v0` Resource IR in both tracks and in the
@@ -174,6 +183,11 @@ disable); the heaviest active policy alone guards 29 reachability pairs.
 1. Integration without dependency: scme could replay sdg's reconstructed
    drift as a mutation history, or sdg could use scme's evaluator as a
    library. Decide after both stabilize; the conformance cases are the seam.
+   (Landed 2026-12-23: `scripts/drift_bridge.py` converts an sdg ChangeEvent
+   drift history into the scme mutations that reproduce it; its `verify` mode
+   proves the two replays agree and a cross-track test pins it. The packages
+   stay independent - the bridge lives at repo level and imports both. See
+   Completed.)
 2. Shared mutation/restore vocabulary: a revert of an sdg change and a
    reverse mutation in scme should mean the same thing. Define the mapping
    in an ADR before building it. The two fixture stories now mirror each

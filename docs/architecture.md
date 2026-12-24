@@ -153,3 +153,17 @@ their expected violation counts. Both test suites execute every case, so a
 semantic change in one package fails the other's suite until both are
 updated. Regenerate it with `scripts/generate_conformance.py` (run from the
 repo root with `PYTHONPATH=scme/src`); do not edit it by hand.
+
+## Cross-track
+
+scme and sdg are independent packages that never import each other, and they
+share two seams:
+
+- **Conformance cases** (above) enforce the same evaluator semantics in both.
+- **Drift bridge** (`scripts/drift_bridge.py`) converts an sdg ChangeEvent drift
+  history into the scme mutations that reproduce it, so scme's mutation analysis
+  can run over real drift. Its `verify` mode replays the drift both ways and
+  proves the two environments agree; a cross-track test pins that for every
+  fixture story. adr/0008 maps the vocabulary (revert is baseline-relative,
+  mutation is absolute). The bridge lives at repo level and imports both
+  packages, so neither package depends on the other.
