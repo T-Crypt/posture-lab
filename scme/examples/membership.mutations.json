@@ -1,0 +1,37 @@
+{
+  "mutations": [
+    {
+      "id": "g1",
+      "control": "rmm-access",
+      "op": "expand_groups",
+      "args": { "group": "contractors" },
+      "note": "contractor group granted RMM access for an audit; guards nothing until someone joins the group"
+    },
+    {
+      "id": "g2",
+      "principal": "temp-intern",
+      "op": "add_group",
+      "args": { "group": "contractors" },
+      "note": "contractor onboarding batch adds the intern to contractors"
+    },
+    {
+      "id": "g3",
+      "edge": "e-legacy-migration",
+      "op": "add_edge",
+      "args": {
+        "from": "svc-legacy",
+        "to": "mgmt-rmm",
+        "via": "legacy-migration-link",
+        "requires": []
+      },
+      "note": "unguarded migration link appears; breaks the invariant on its own"
+    },
+    {
+      "id": "g4",
+      "principal": "temp-intern",
+      "op": "remove_group",
+      "args": { "group": "staff" },
+      "note": "cleanup of the intern's original group; no effect on the invariant"
+    }
+  ]
+}

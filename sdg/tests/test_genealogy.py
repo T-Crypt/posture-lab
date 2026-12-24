@@ -90,11 +90,15 @@ def test_conformance_cases_hold_for_sdg_evaluator():
     from sdg.evaluate import evaluate
 
     cases = json.loads(CONFORMANCE.read_text(encoding="utf-8"))["cases"]
-    by_name = {case["name"]: case for case in cases}
-    baseline_case = by_name["baseline-clean"]
-    assert evaluate(SecurityEnvironment.from_dict(baseline_case["env"])) == []
-    combo = by_name["combination-violates"]
-    violations = evaluate(SecurityEnvironment.from_dict(combo["env"]))
-    assert len(violations) == combo["expected_violations"]
-    assert violations[0]["resource"] == "mgmt-rmm"
-    assert violations[0]["principal"] == "alice"
+    for case in cases:
+        env = SecurityEnvironment.from_dict(case["env"])
+        violations = evaluate(env)
+        assert len(violations) == case["expected_violations"], case["name"]
+        for expected in case.get("expected", []):
+            match = [
+                v
+                for v in violations
+                if v["resource"] == expected["resource"] and v["principal"] == expected["principal"]
+            ]
+            assert match, f"{case['name']}: no violation for {expected}"
+            assert match[0]["path"] == expected["path"], case["name"]

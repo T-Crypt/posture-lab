@@ -70,7 +70,7 @@ def test_open_paths_respects_blocked_edges():
 def test_weakened_controls_reported_against_baseline():
     env = baseline()
     edr_exclusion = Mutation(
-        control="edr-policy", op="add_exclusion", args={"workload": "backup-agent"}, id="gen-edr"
+        target="edr-policy", op="add_exclusion", args={"workload": "backup-agent"}, id="gen-edr"
     )
     mutated = apply_mutations(
         env, [example_mutations()["m1"], example_mutations()["m2"], edr_exclusion]

@@ -73,7 +73,7 @@ def test_bad_target_rejected(tmp_path):
     row = {"id": "x", "ts": "2026-01-01T00:00:00Z", "actor": "x", "target": "user:alice",
            "operation": "update", "state_after": {}}
     path.write_text(__import__("json").dumps(row))
-    with pytest.raises(EventError, match="control:<id>"):
+    with pytest.raises(EventError, match="target must be '<kind>:<id>'"):
         load_jsonl(path)
 
 

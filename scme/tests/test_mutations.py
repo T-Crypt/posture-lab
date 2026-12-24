@@ -15,8 +15,8 @@ def baseline() -> SecurityEnvironment:
     return SecurityEnvironment.load(EXAMPLES / "baseline.env.json")
 
 
-def mutation(control: str, op: str, args: dict | None = None, mid: str = "t1") -> Mutation:
-    return Mutation(control=control, op=op, args=args or {}, id=mid)
+def mutation(target: str, op: str, args: dict | None = None, mid: str = "t1") -> Mutation:
+    return Mutation(target=target, op=op, args=args or {}, id=mid)
 
 
 def test_apply_is_pure():

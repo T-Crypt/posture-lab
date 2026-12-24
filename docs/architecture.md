@@ -50,11 +50,17 @@ Unknown control kinds are errors, not silent passes.
 
 - `model.py` loads/validates/clones environments. Purely functional:
   mutations and evaluation never modify the input.
-- `modules/` is the plugin surface: `register_kind` and `register_op`
-  populate `EFFECTIVE_FOR` and `MUTATION_OPS`. The core pack registers the
+- `modules/` is the plugin surface: `register_kind`, `register_op`,
+  `register_principal_op`, and `register_env_op` populate `EFFECTIVE_FOR`,
+  `MUTATION_OPS`, `PRINCIPAL_OPS`, and `ENV_OPS`. The core pack registers the
   four kinds above and the ops `disable`, `add_exception`, `add_exclusion`,
-  `expand_groups`, `set_state`.
-- `mutations.py` applies a mutation list to a cloned environment.
+  `expand_groups`, `set_state` (controls), `add_group`, `remove_group`
+  (principals), `add_edge`, `remove_edge` (environment).
+- Mutations target three kinds (adr/0004): `control` (default), `principal`,
+  and `edge`. JSON mutation entries name the target with the kind key
+  (`"control": ...`, `"principal": ...`, `"edge": ...`).
+- `mutations.py` applies a mutation list to a cloned environment and
+  revalidates afterwards.
 - `evaluator.py` implements the semantics above. With a baseline supplied,
   violations also report `weakened_controls`: controls that were effective in
   the baseline and are ineffective now.
@@ -71,17 +77,21 @@ Unknown control kinds are errors, not silent passes.
 - `events.py` defines `ChangeEvent` and the JSONL adapter. The adapter
   contract for future sources (Entra audit logs, Group Policy, firewall
   diffs): yield `ChangeEvent` objects; ordering is normalized to `(ts, id)`.
-- `replay.py` applies events to a cloned baseline and evaluates every
-  version. v0 events target controls only (`control:<id>`, operations
-  create/update/delete).
-- `genealogy.py` answers three distinct questions:
+- Event targets are `control:<id>`, `principal:<id>`, or `edge:<id>`
+  (adr/0004). Operations per kind: control create/update/delete; principal
+  add_group/remove_group/update; edge create/delete.
+- `replay.py` applies events to a cloned baseline, revalidates after every
+  event, and evaluates every version.
+- `genealogy.py` answers four distinct questions:
   - first break: earliest dirty version.
   - joint causes: minimal subsets of pre-break changes that are individually
     clean on the baseline but violate together (small-subset enumeration,
     capped at size 3).
-  - minimal revert set: smallest set of reverts (each target control restored
-    to its baseline state) that cleans the first-break environment, verified
-    by re-evaluation.
+  - minimal revert set: smallest set of reverts (each target restored to its
+    baseline value) that cleans the first-break environment, verified by
+    re-evaluation.
+  - alternative revert sets: every other inclusion-minimal revert set, so
+    the report shows the restore options, not just one.
 - `evaluate.py` is sdg's own implementation of the semantics. Deliberate
   duplication; the conformance cases keep the two in line.
 
@@ -99,5 +109,5 @@ when a break exists; `sdg restore-plan` returns 0 when verification is clean.
 `schema/conformance/v0/evaluator-cases.json` holds environment snapshots and
 their expected violation counts. Both test suites execute every case, so a
 semantic change in one package fails the other's suite until both are
-updated. The file is generated from the scme engine; regenerate it rather
-than editing it by hand.
+updated. Regenerate it with `scripts/generate_conformance.py` (run from the
+repo root with `PYTHONPATH=scme/src`); do not edit it by hand.

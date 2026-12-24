@@ -7,10 +7,14 @@ baseline security environment, rebuild the state at every step, and answer:
 - which individually benign administrative changes combined to break it
   (`blame`),
 - what is the smallest set of reverts that restores the last secure state,
-  verified clean (`restore-plan`).
+  verified clean, plus the alternative minimal sets (`restore-plan`).
 
-v0 input is JSONL change events targeting controls. Adapter modules for Entra
-audit logs, Group Policy, and firewall configs are roadmap
+Events target controls (`control:<id>`), principals (`principal:<id>`, group
+membership), and edges (`edge:<id>`, reachability). See
+`../docs/adr/0004-people-and-reachability-targets.md`.
+
+v0 input is JSONL change events. Adapter modules for Entra audit logs,
+Group Policy reports, and firewall config diffs are roadmap
 (`../docs/roadmap.md`); the adapter contract is "yield ChangeEvent
 objects", documented in `src/sdg/events.py`.
 
@@ -25,6 +29,15 @@ found, 2 error.
 
 Without installing: prefix with `PYTHONPATH=src`. After
 `uv pip install -e .` the `sdg` command is on PATH.
+
+## Examples
+
+- `examples/baseline.env.json` + `examples/audit.jsonl`: the core story.
+  A temporary MFA exception plus a group grant; blame names the pair, and
+  the restore report shows both single-change restores.
+- `examples/membership.env.json` + `examples/audit-membership.jsonl`:
+  people and reachability drift. An HR-synced group membership completes a
+  breaking pair, and a later unguarded migration edge worsens it.
 
 This package is independent of `scme`: same IR contract (`../schema/`),
 same evaluator semantics, no shared code. See

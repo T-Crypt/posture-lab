@@ -21,7 +21,7 @@ def essentiality(env: SecurityEnvironment) -> list[dict[str, Any]]:
     baseline_count = len(evaluate(env))
     rows: list[dict[str, Any]] = []
     for control in env.controls:
-        mutation = Mutation(control=control.id, op="disable", args={}, id=f"disable:{control.id}")
+        mutation = Mutation(target=control.id, op="disable", args={}, id=f"disable:{control.id}")
         row: dict[str, Any] = {
             "control": control.id,
             "class": control.control_class,

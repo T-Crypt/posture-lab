@@ -42,6 +42,7 @@ Install a package editable when you want the `scme` / `sdg` commands on PATH:
 ## Layout
 
     schema/                      IR JSON Schema and cross-track conformance cases
+    scripts/                     conformance case generator
     scme/                        Security Control Mutation Engine (src, tests, examples)
     sdg/                         Security Drift Genealogy (src, tests, examples)
     docs/vision.md               the six candidate projects and what we build first

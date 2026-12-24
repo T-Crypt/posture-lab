@@ -13,7 +13,7 @@ from typing import Any
 
 from sdg.evaluate import evaluate
 from sdg.events import ChangeEvent
-from sdg.model import Control, SecurityEnvironment
+from sdg.model import Control, Edge, SecurityEnvironment
 
 
 class ReplayError(ValueError):
@@ -33,12 +33,28 @@ class Version:
 
 
 def apply_event(env: SecurityEnvironment, event: ChangeEvent) -> SecurityEnvironment:
-    """Return a new environment with one change event applied."""
-    out = env.clone()
-    kind, sep, target = event.target.partition(":")
-    if kind != "control" or not sep or not target:
-        raise ReplayError(f"event {event.id}: unsupported target {event.target!r} (v0: control:<id>)")
+    """Return a new environment with one change event applied.
 
+    Dispatches on target kind (adr/0004): controls, principals (group
+    membership), and edges (reachability). The environment is revalidated
+    after every event so dangling references fail loudly at the event that
+    caused them.
+    """
+    out = env.clone()
+    kind, _, target = event.target.partition(":")
+    if kind == "control":
+        _apply_control_event(out, event, target)
+    elif kind == "principal":
+        _apply_principal_event(out, event, target)
+    elif kind == "edge":
+        _apply_edge_event(out, event, target)
+    else:  # events.load validates targets; this guards direct API use
+        raise ReplayError(f"event {event.id}: unsupported target {event.target!r}")
+    out.validate()
+    return out
+
+
+def _apply_control_event(out: SecurityEnvironment, event: ChangeEvent, target: str) -> None:
     if event.operation == "create":
         if out.control(target) is not None:
             raise ReplayError(f"event {event.id}: control {target!r} already exists")
@@ -73,7 +89,59 @@ def apply_event(env: SecurityEnvironment, event: ChangeEvent) -> SecurityEnviron
             )
     else:  # events.load validates operations; this guards direct API use
         raise ReplayError(f"event {event.id}: unknown operation {event.operation!r}")
-    return out
+
+
+def _apply_principal_event(out: SecurityEnvironment, event: ChangeEvent, target: str) -> None:
+    principal = out.principal(target)
+    if principal is None:
+        raise ReplayError(f"event {event.id}: principal {target!r} does not exist")
+    spec = event.state_after or {}
+    if event.operation in ("add_group", "remove_group"):
+        group = spec.get("group")
+        if not isinstance(group, str) or not group:
+            raise ReplayError(f"event {event.id}: {event.operation} requires state_after.group")
+        if event.operation == "add_group":
+            if group not in principal.groups:
+                principal.groups.append(group)
+        else:
+            principal.groups = [g for g in principal.groups if g != group]
+    elif event.operation == "update":
+        groups = spec.get("groups")
+        if not isinstance(groups, list) or not all(isinstance(g, str) for g in groups):
+            raise ReplayError(f"event {event.id}: principal update requires state_after.groups")
+        principal.groups = list(groups)
+    else:
+        raise ReplayError(f"event {event.id}: unknown operation {event.operation!r}")
+
+
+def _apply_edge_event(out: SecurityEnvironment, event: ChangeEvent, target: str) -> None:
+    if event.operation == "create":
+        if out.edge(target) is not None:
+            raise ReplayError(f"event {event.id}: edge {target!r} already exists")
+        spec = event.state_after or {}
+        for key in ("from", "to", "via"):
+            if not isinstance(spec.get(key), str) or not spec[key]:
+                raise ReplayError(f"event {event.id}: edge create requires state_after.{key}")
+        requires = spec.get("requires", [])
+        if not isinstance(requires, list) or not all(isinstance(c, str) for c in requires):
+            raise ReplayError(f"event {event.id}: edge create requires requires (list of control ids)")
+        out.edges.append(
+            Edge(
+                id=target,
+                from_=spec["from"],
+                to=spec["to"],
+                via=spec["via"],
+                requires=list(requires),
+                workload=spec.get("workload"),
+            )
+        )
+    elif event.operation == "delete":
+        edge = out.edge(target)
+        if edge is None:
+            raise ReplayError(f"event {event.id}: edge {target!r} does not exist")
+        out.edges.remove(edge)
+    else:
+        raise ReplayError(f"event {event.id}: unknown operation {event.operation!r}")
 
 
 def replay(baseline: SecurityEnvironment, events: list[ChangeEvent]) -> list[Version]:

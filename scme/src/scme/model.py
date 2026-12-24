@@ -186,6 +186,10 @@ class SecurityEnvironment:
                 if cid not in control_ids:
                     raise ModelError(f"edge {edge.id!r}: unknown required control {cid!r}")
 
+    def validate(self) -> None:
+        """Public structural validation; call after mutating an environment."""
+        self._validate()
+
     # --- serialization ---
 
     def to_dict(self) -> dict[str, Any]:

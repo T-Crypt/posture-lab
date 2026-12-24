@@ -1,8 +1,9 @@
 """Core mutation pack: the control kinds and mutation ops used by the examples.
 
 Control kinds answer one question: is this control actively guarding this edge
-for this principal? Mutation ops are pure state transforms: they take a
-control's state and return a new state.
+for this principal? Control ops are pure state transforms. Principal ops
+change group membership and environment ops change reachability edges
+(adr/0004).
 """
 
 from __future__ import annotations
@@ -10,7 +11,13 @@ from __future__ import annotations
 from typing import Any
 
 from scme.model import Control, Edge, Principal
-from scme.modules import RegistryError, register_kind, register_op
+from scme.modules import (
+    RegistryError,
+    register_env_op,
+    register_kind,
+    register_op,
+    register_principal_op,
+)
 
 # --- control kinds ---
 
@@ -109,3 +116,50 @@ def op_set_state(state: dict[str, Any], args: dict[str, Any], control: Control) 
     new = dict(state)
     new.update(overrides)
     return new
+
+
+# --- mutation ops: principals and environment (adr/0004) ---
+
+
+@register_principal_op("add_group")
+def principal_add_group(principal: Principal, args: dict[str, Any]) -> None:
+    """Add one group membership; idempotent."""
+    group = _arg(args, "group", "add_group")
+    if group not in principal.groups:
+        principal.groups.append(group)
+
+
+@register_principal_op("remove_group")
+def principal_remove_group(principal: Principal, args: dict[str, Any]) -> None:
+    """Remove one group membership; no-op when absent."""
+    group = _arg(args, "group", "remove_group")
+    principal.groups = [g for g in principal.groups if g != group]
+
+
+@register_env_op("add_edge")
+def env_add_edge(env: Any, target: str | None, args: dict[str, Any]) -> None:
+    """Add a reachability edge; `args` carries from/to/via/requires/workload/id."""
+    eid = args.get("id") or target or f"edge-added-{len(env.edges)}"
+    if env.edge(eid) is not None:
+        raise RegistryError(f"add_edge: edge id {eid!r} already exists")
+    env.edges.append(
+        Edge(
+            id=eid,
+            from_=_arg(args, "from", "add_edge"),
+            to=_arg(args, "to", "add_edge"),
+            via=_arg(args, "via", "add_edge"),
+            requires=list(args.get("requires", [])),
+            workload=args.get("workload"),
+        )
+    )
+
+
+@register_env_op("remove_edge")
+def env_remove_edge(env: Any, target: str | None, args: dict[str, Any]) -> None:
+    """Remove a reachability edge by target id."""
+    if target is None:
+        raise RegistryError("remove_edge: mutation needs an edge target id")
+    edge = env.edge(target)
+    if edge is None:
+        raise RegistryError(f"remove_edge: unknown edge {target!r}")
+    env.edges.remove(edge)

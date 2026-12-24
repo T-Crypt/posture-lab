@@ -130,10 +130,13 @@ def _cmd_blame(args: argparse.Namespace) -> int:
         revert_ids = " + ".join(c["id"] for c in blame.minimal_reverts)
         lines.append(f"minimal restore: revert {revert_ids}")
         for step in blame.restore["steps"]:
-            lines.append(f"  {step['control']} ({step['action']}): {_compact(step['from'])} -> {_compact(step['to'])}")
+            lines.append(f"  {_step_line(step)}")
         verification = blame.restore["verification"]
         status = "clean" if verification["clean"] else f"dirty ({len(verification['violations'])} violations)"
         lines.append(f"  verification: {status}")
+        alts = _alternative_lines(blame, revert_ids)
+        if alts:
+            lines.append(f"alternative minimal restores: {alts}")
     _emit(blame.to_dict(), args.json, "\n".join(lines))
     return 1
 
@@ -147,12 +150,32 @@ def _cmd_restore_plan(args: argparse.Namespace) -> int:
         return 0
     lines = ["minimal restore (smallest verified revert set):"]
     for step in blame.restore["steps"]:
-        lines.append(f"  {step['control']} ({step['action']}): {_compact(step['from'])} -> {_compact(step['to'])}")
+        lines.append(f"  {_step_line(step)}")
     verification = blame.restore["verification"]
     status = "clean" if verification["clean"] else f"dirty ({len(verification['violations'])} violations)"
     lines.append(f"verification: {status}")
+    chosen = " + ".join(s["change"] for s in blame.restore["steps"])
+    alts = _alternative_lines(blame, chosen)
+    if alts:
+        lines.append(f"alternative minimal restores: {alts}")
     _emit({"restore": blame.restore}, args.json, "\n".join(lines))
     return 0 if verification["clean"] else 1
+
+
+def _step_line(step: dict[str, Any]) -> str:
+    target = f"{step['target_kind']}:{step['target']}"
+    return f"{target} ({step['action']}): {_compact(step['from'])} -> {_compact(step['to'])}"
+
+
+def _alternative_lines(blame, chosen_ids: str) -> str:
+    chosen = set(chosen_ids.split(" + ")) if chosen_ids else set()
+    alts = []
+    for group in blame.alternative_reverts:
+        ids = {c["id"] for c in group}
+        if ids == chosen:
+            continue
+        alts.append("revert " + " + ".join(sorted(ids)))
+    return " | ".join(alts)
 
 
 def _compact(value: Any) -> str:

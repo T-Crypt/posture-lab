@@ -1,6 +1,6 @@
 """Genealogy: which changes broke the invariant, and what restores it.
 
-Three computations answer three different questions:
+Computations answer distinct questions:
 
 - first break: the earliest version whose evaluation is dirty.
 - joint causes: minimal subsets of candidate changes that are individually
@@ -8,9 +8,13 @@ Three computations answer three different questions:
   enumerating small subsets of candidates applied to the baseline; the subset
   cap (MAX_JOINT_SIZE) bounds the search, smarter search is roadmap.
 - minimal revert set: the smallest set of reverts (each event's target
-  control restored to its baseline state) that cleans the first-break
-  environment. Inclusion-minimal, found by delta debugging in reverse
-  chronological order; alternative minimal sets may exist (roadmap).
+  restored to its baseline state) that cleans the first-break environment.
+  Inclusion-minimal, found by delta debugging in order. Targets can be
+  controls, principals, or edges (adr/0004).
+- alternative revert sets: every other minimal revert set, so operators see
+  the options (revert the exception vs revert the group grant). Enumerated
+  over subsets of candidates up to MAX_ALTERNATIVE_SIZE; the full lattice of
+  minimal sets is roadmap.
 """
 
 from __future__ import annotations
@@ -27,6 +31,8 @@ from sdg.replay import Version, apply_event, replay
 
 MAX_JOINT_SIZE = 3
 MAX_JOINT_CANDIDATES = 30
+MAX_ALTERNATIVE_SIZE = 2
+MAX_ALTERNATIVE_CANDIDATES = 40
 
 
 @dataclass
@@ -35,6 +41,7 @@ class Blame:
     joint_causes: list[list[dict[str, Any]]] = field(default_factory=list)
     individually_benign: dict[str, int] = field(default_factory=dict)
     minimal_reverts: list[dict[str, Any]] = field(default_factory=list)
+    alternative_reverts: list[list[dict[str, Any]]] = field(default_factory=list)
     restore: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
@@ -43,6 +50,7 @@ class Blame:
             "joint_causes": self.joint_causes,
             "individually_benign": dict(self.individually_benign),
             "minimal_reverts": self.minimal_reverts,
+            "alternative_reverts": self.alternative_reverts,
             "restore": self.restore,
         }
 
@@ -59,15 +67,37 @@ def candidates_up_to(versions: list[Version], break_index: int) -> list[ChangeEv
     return [v.event for v in versions[1 : break_index + 1] if v.event is not None]
 
 
+def _snapshot(env: SecurityEnvironment, kind: str, target: str) -> Any:
+    """Current value of an event target: control state, principal groups, or edge spec."""
+    if kind == "control":
+        control = env.control(target)
+        return copy.deepcopy(control.state) if control is not None else None
+    if kind == "principal":
+        principal = env.principal(target)
+        return list(principal.groups) if principal is not None else None
+    if kind == "edge":
+        edge = env.edge(target)
+        if edge is None:
+            return None
+        return {
+            "id": edge.id,
+            "from": edge.from_,
+            "to": edge.to,
+            "via": edge.via,
+            "requires": list(edge.requires),
+            "workload": edge.workload,
+        }
+    return None
+
+
 def _change_summary(versions: list[Version], event: ChangeEvent) -> dict[str, Any]:
-    """Event plus the target control's state immediately before the change."""
+    """Event plus the target's value immediately before the change."""
+    kind, _, target = event.target.partition(":")
     state_before: Any = None
     for version in versions:
         if version.event is event:
             if version.index > 0:
-                previous = versions[version.index - 1].env.control(event.target.split(":", 1)[1])
-                if previous is not None:
-                    state_before = copy.deepcopy(previous.state)
+                state_before = _snapshot(versions[version.index - 1].env, kind, target)
             break
     return {
         "id": event.id,
@@ -90,19 +120,44 @@ def _apply_all(env: SecurityEnvironment, events: list[ChangeEvent]) -> SecurityE
 
 
 def _revert(env: SecurityEnvironment, event: ChangeEvent, baseline: SecurityEnvironment) -> SecurityEnvironment:
-    """Set the event's target control back to its baseline state, or remove it."""
+    """Restore the event's target to its baseline value, or remove/restore it.
+
+    Works for all three target kinds (adr/0004): control state, principal
+    group membership, and edge presence/spec.
+    """
     out = env.clone()
-    target = event.target.split(":", 1)[1]
-    base_control = baseline.control(target)
-    control = out.control(target)
-    if base_control is None:
-        if control is not None:
-            out.controls.remove(control)
-        return out
-    if control is None:
-        out.controls.append(copy.deepcopy(base_control))
-    else:
-        control.state = copy.deepcopy(base_control.state)
+    kind, _, target = event.target.partition(":")
+    if kind == "control":
+        base_control = baseline.control(target)
+        control = out.control(target)
+        if base_control is None:
+            if control is not None:
+                out.controls.remove(control)
+        elif control is None:
+            out.controls.append(copy.deepcopy(base_control))
+        else:
+            control.state = copy.deepcopy(base_control.state)
+    elif kind == "principal":
+        base_principal = baseline.principal(target)
+        principal = out.principal(target)
+        if base_principal is None:
+            if principal is not None:
+                out.principals.remove(principal)
+        elif principal is None:
+            out.principals.append(copy.deepcopy(base_principal))
+        else:
+            principal.groups = list(base_principal.groups)
+    elif kind == "edge":
+        base_edge = baseline.edge(target)
+        current_edge = out.edge(target)
+        if base_edge is None:
+            if current_edge is not None:
+                out.edges.remove(current_edge)
+        elif current_edge is None:
+            out.edges.append(copy.deepcopy(base_edge))
+        else:
+            out.edges[out.edges.index(current_edge)] = copy.deepcopy(base_edge)
+    out.validate()
     return out
 
 
@@ -152,6 +207,33 @@ def minimal_revert_set(
     return kept
 
 
+def alternative_revert_sets(
+    break_env: SecurityEnvironment,
+    candidates: list[ChangeEvent],
+    baseline: SecurityEnvironment,
+    max_size: int = MAX_ALTERNATIVE_SIZE,
+) -> list[list[ChangeEvent]]:
+    """All inclusion-minimal revert sets that clean the first-break environment.
+
+    Enumerates candidate subsets up to `max_size` (dropped to 1 when there
+    are too many candidates), keeps the clean ones, and removes any set that
+    has a clean proper subset. Deterministic: enumeration order is fixed.
+    """
+    n = len(candidates)
+    if n > MAX_ALTERNATIVE_CANDIDATES:
+        max_size = 1
+    clean: list[frozenset[int]] = []
+    for size in range(1, max_size + 1):
+        for combo in combinations(range(n), size):
+            subset = [candidates[i] for i in combo]
+            if not evaluate(revert_all(break_env, subset, baseline)):
+                clean.append(frozenset(combo))
+    minimal = [
+        combo for combo in clean if not any(other < combo for other in clean if other != combo)
+    ]
+    return [[candidates[i] for i in sorted(combo)] for combo in minimal]
+
+
 def restore_plan(
     baseline: SecurityEnvironment,
     break_env: SecurityEnvironment,
@@ -161,22 +243,23 @@ def restore_plan(
     reverted = revert_all(break_env, reverts, baseline)
     steps = []
     for event in reverts:
-        target = event.target.split(":", 1)[1]
-        current = break_env.control(target)
-        base = baseline.control(target)
-        if current is not None and base is not None:
-            action = "revert"
-        elif current is not None:
+        kind, _, target = event.target.partition(":")
+        before = _snapshot(break_env, kind, target)
+        after = _snapshot(baseline, kind, target)
+        if before is None and after is not None:
+            action = "restore"
+        elif before is not None and after is None:
             action = "remove"
         else:
-            action = "restore"
+            action = "revert"
         steps.append(
             {
                 "change": event.id,
-                "control": target,
+                "target_kind": kind,
+                "target": target,
                 "action": action,
-                "from": copy.deepcopy(current.state) if current else None,
-                "to": copy.deepcopy(base.state) if base else None,
+                "from": before,
+                "to": after,
             }
         )
     violations = evaluate(reverted)
@@ -193,6 +276,7 @@ def analyze(versions: list[Version]) -> Blame:
     summaries = {event.id: _change_summary(versions, event) for event in candidates}
     joints = joint_causes(baseline, candidates)
     reverts = minimal_revert_set(first_break.env, candidates, baseline)
+    alternatives = alternative_revert_sets(first_break.env, candidates, baseline)
     restore = restore_plan(baseline, first_break.env, reverts)
     return Blame(
         first_break={
@@ -208,5 +292,6 @@ def analyze(versions: list[Version]) -> Blame:
         joint_causes=[[summaries[e.id] for e in group] for group in joints],
         individually_benign=individually_benign(baseline, candidates),
         minimal_reverts=[summaries[e.id] for e in reverts],
+        alternative_reverts=[[summaries[e.id] for e in group] for group in alternatives],
         restore=restore,
     )

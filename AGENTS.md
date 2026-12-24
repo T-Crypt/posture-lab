@@ -32,11 +32,19 @@ package directory, console commands `scme` and `sdg`.
   a sibling pack module imported from `scme/src/scme/modules/__init__.py`.
   Add the matching evaluator branch in `sdg/src/sdg/evaluate.py` and a
   conformance case if it changes evaluation semantics.
+- Mutation/event targets: three kinds exist (adr/0004) - control, principal
+  (group membership), edge (reachability). scme registers principal ops via
+  `register_principal_op` and env ops via `register_env_op`; sdg validates
+  target kinds and operations in `events.py` and dispatches in `replay.py`.
+  Keep both tracks' target semantics identical.
 - Invariant: new function in the evaluator plus a conformance case.
 - Audit-log adapter (sdg): new module under `sdg/src/sdg/`, must emit
   `ChangeEvent` objects; replay and genealogy stay source-agnostic.
 - Environment fixtures: `*/examples/`. Keep them small enough to read in one
   sitting and to assert exact violation counts on.
+- Conformance cases: regenerate with
+  `PYTHONPATH=scme/src python3 scripts/generate_conformance.py`; do not
+  hand-edit the JSON.
 
 ## Conventions
 

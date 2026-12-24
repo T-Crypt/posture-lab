@@ -1,6 +1,6 @@
 {
   "apiVersion": "posture/v0",
-  "description": "Cross-track evaluator contract. Both scme and sdg test suites execute every case: the environment must evaluate to exactly expected_violations violations. Generated from the scme engine; edit the engine, not this file by hand.",
+  "description": "Cross-track evaluator contract. Both scme and sdg test suites execute every case: the environment must evaluate to exactly expected_violations violations. Regenerate with scripts/generate_conformance.py; do not edit by hand.",
   "cases": [
     {
       "name": "baseline-clean",
@@ -1157,6 +1157,1155 @@
           "principal": "alice",
           "path": [
             "e-alice-rmm"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "membership-baseline-clean",
+      "env": {
+        "apiVersion": "posture/v0",
+        "kind": "SecurityEnvironment",
+        "meta": {
+          "name": "contoso-lab-membership",
+          "provider": "generic"
+        },
+        "principals": [
+          {
+            "id": "alice",
+            "type": "user",
+            "groups": [
+              "staff",
+              "contractors"
+            ]
+          },
+          {
+            "id": "admin1",
+            "type": "user",
+            "groups": [
+              "it-admins"
+            ]
+          },
+          {
+            "id": "svc-legacy",
+            "type": "service",
+            "groups": [
+              "service-accounts"
+            ]
+          },
+          {
+            "id": "temp-intern",
+            "type": "user",
+            "groups": [
+              "staff"
+            ]
+          }
+        ],
+        "resources": [
+          {
+            "id": "mgmt-rmm",
+            "type": "management_plane",
+            "protection": "required",
+            "admin_groups": [
+              "it-admins"
+            ]
+          },
+          {
+            "id": "backup-vault",
+            "type": "backup",
+            "protection": "required",
+            "admin_groups": [
+              "backup-admins"
+            ]
+          }
+        ],
+        "controls": [
+          {
+            "id": "ca-mfa",
+            "class": "identity",
+            "kind": "mfa_requirement",
+            "state": {
+              "enforced": true,
+              "exceptions": []
+            }
+          },
+          {
+            "id": "rmm-access",
+            "class": "network",
+            "kind": "group_restriction",
+            "state": {
+              "default_deny": true,
+              "allowed_groups": [
+                "it-admins"
+              ]
+            }
+          },
+          {
+            "id": "edr-policy",
+            "class": "endpoint",
+            "kind": "edr_policy",
+            "state": {
+              "active": true,
+              "exclusions": []
+            }
+          },
+          {
+            "id": "backup-isolation",
+            "class": "recovery",
+            "kind": "policy_active",
+            "state": {
+              "active": true
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e-alice-rmm",
+            "from": "alice",
+            "to": "mgmt-rmm",
+            "via": "rmm-access",
+            "requires": [
+              "ca-mfa",
+              "rmm-access"
+            ],
+            "workload": null
+          },
+          {
+            "id": "e-admin1-rmm",
+            "from": "admin1",
+            "to": "mgmt-rmm",
+            "via": "rmm-access",
+            "requires": [
+              "ca-mfa",
+              "rmm-access"
+            ],
+            "workload": null
+          },
+          {
+            "id": "e-alice-backup",
+            "from": "alice",
+            "to": "backup-vault",
+            "via": "backup-agent",
+            "requires": [
+              "edr-policy"
+            ],
+            "workload": "backup-agent"
+          },
+          {
+            "id": "e-svc-backup",
+            "from": "svc-legacy",
+            "to": "backup-vault",
+            "via": "backup-agent",
+            "requires": [
+              "backup-isolation"
+            ],
+            "workload": "backup-agent"
+          },
+          {
+            "id": "e-intern-rmm",
+            "from": "temp-intern",
+            "to": "mgmt-rmm",
+            "via": "rmm-access",
+            "requires": [
+              "rmm-access"
+            ],
+            "workload": null
+          }
+        ]
+      },
+      "expected_violations": 0
+    },
+    {
+      "name": "membership-group-grant-alone",
+      "env": {
+        "apiVersion": "posture/v0",
+        "kind": "SecurityEnvironment",
+        "meta": {
+          "name": "contoso-lab-membership",
+          "provider": "generic"
+        },
+        "principals": [
+          {
+            "id": "alice",
+            "type": "user",
+            "groups": [
+              "staff",
+              "contractors"
+            ]
+          },
+          {
+            "id": "admin1",
+            "type": "user",
+            "groups": [
+              "it-admins"
+            ]
+          },
+          {
+            "id": "svc-legacy",
+            "type": "service",
+            "groups": [
+              "service-accounts"
+            ]
+          },
+          {
+            "id": "temp-intern",
+            "type": "user",
+            "groups": [
+              "staff"
+            ]
+          }
+        ],
+        "resources": [
+          {
+            "id": "mgmt-rmm",
+            "type": "management_plane",
+            "protection": "required",
+            "admin_groups": [
+              "it-admins"
+            ]
+          },
+          {
+            "id": "backup-vault",
+            "type": "backup",
+            "protection": "required",
+            "admin_groups": [
+              "backup-admins"
+            ]
+          }
+        ],
+        "controls": [
+          {
+            "id": "ca-mfa",
+            "class": "identity",
+            "kind": "mfa_requirement",
+            "state": {
+              "enforced": true,
+              "exceptions": []
+            }
+          },
+          {
+            "id": "rmm-access",
+            "class": "network",
+            "kind": "group_restriction",
+            "state": {
+              "default_deny": true,
+              "allowed_groups": [
+                "it-admins",
+                "contractors"
+              ]
+            }
+          },
+          {
+            "id": "edr-policy",
+            "class": "endpoint",
+            "kind": "edr_policy",
+            "state": {
+              "active": true,
+              "exclusions": []
+            }
+          },
+          {
+            "id": "backup-isolation",
+            "class": "recovery",
+            "kind": "policy_active",
+            "state": {
+              "active": true
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e-alice-rmm",
+            "from": "alice",
+            "to": "mgmt-rmm",
+            "via": "rmm-access",
+            "requires": [
+              "ca-mfa",
+              "rmm-access"
+            ],
+            "workload": null
+          },
+          {
+            "id": "e-admin1-rmm",
+            "from": "admin1",
+            "to": "mgmt-rmm",
+            "via": "rmm-access",
+            "requires": [
+              "ca-mfa",
+              "rmm-access"
+            ],
+            "workload": null
+          },
+          {
+            "id": "e-alice-backup",
+            "from": "alice",
+            "to": "backup-vault",
+            "via": "backup-agent",
+            "requires": [
+              "edr-policy"
+            ],
+            "workload": "backup-agent"
+          },
+          {
+            "id": "e-svc-backup",
+            "from": "svc-legacy",
+            "to": "backup-vault",
+            "via": "backup-agent",
+            "requires": [
+              "backup-isolation"
+            ],
+            "workload": "backup-agent"
+          },
+          {
+            "id": "e-intern-rmm",
+            "from": "temp-intern",
+            "to": "mgmt-rmm",
+            "via": "rmm-access",
+            "requires": [
+              "rmm-access"
+            ],
+            "workload": null
+          }
+        ]
+      },
+      "expected_violations": 0
+    },
+    {
+      "name": "membership-membership-add-alone",
+      "env": {
+        "apiVersion": "posture/v0",
+        "kind": "SecurityEnvironment",
+        "meta": {
+          "name": "contoso-lab-membership",
+          "provider": "generic"
+        },
+        "principals": [
+          {
+            "id": "alice",
+            "type": "user",
+            "groups": [
+              "staff",
+              "contractors"
+            ]
+          },
+          {
+            "id": "admin1",
+            "type": "user",
+            "groups": [
+              "it-admins"
+            ]
+          },
+          {
+            "id": "svc-legacy",
+            "type": "service",
+            "groups": [
+              "service-accounts"
+            ]
+          },
+          {
+            "id": "temp-intern",
+            "type": "user",
+            "groups": [
+              "staff",
+              "contractors"
+            ]
+          }
+        ],
+        "resources": [
+          {
+            "id": "mgmt-rmm",
+            "type": "management_plane",
+            "protection": "required",
+            "admin_groups": [
+              "it-admins"
+            ]
+          },
+          {
+            "id": "backup-vault",
+            "type": "backup",
+            "protection": "required",
+            "admin_groups": [
+              "backup-admins"
+            ]
+          }
+        ],
+        "controls": [
+          {
+            "id": "ca-mfa",
+            "class": "identity",
+            "kind": "mfa_requirement",
+            "state": {
+              "enforced": true,
+              "exceptions": []
+            }
+          },
+          {
+            "id": "rmm-access",
+            "class": "network",
+            "kind": "group_restriction",
+            "state": {
+              "default_deny": true,
+              "allowed_groups": [
+                "it-admins"
+              ]
+            }
+          },
+          {
+            "id": "edr-policy",
+            "class": "endpoint",
+            "kind": "edr_policy",
+            "state": {
+              "active": true,
+              "exclusions": []
+            }
+          },
+          {
+            "id": "backup-isolation",
+            "class": "recovery",
+            "kind": "policy_active",
+            "state": {
+              "active": true
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e-alice-rmm",
+            "from": "alice",
+            "to": "mgmt-rmm",
+            "via": "rmm-access",
+            "requires": [
+              "ca-mfa",
+              "rmm-access"
+            ],
+            "workload": null
+          },
+          {
+            "id": "e-admin1-rmm",
+            "from": "admin1",
+            "to": "mgmt-rmm",
+            "via": "rmm-access",
+            "requires": [
+              "ca-mfa",
+              "rmm-access"
+            ],
+            "workload": null
+          },
+          {
+            "id": "e-alice-backup",
+            "from": "alice",
+            "to": "backup-vault",
+            "via": "backup-agent",
+            "requires": [
+              "edr-policy"
+            ],
+            "workload": "backup-agent"
+          },
+          {
+            "id": "e-svc-backup",
+            "from": "svc-legacy",
+            "to": "backup-vault",
+            "via": "backup-agent",
+            "requires": [
+              "backup-isolation"
+            ],
+            "workload": "backup-agent"
+          },
+          {
+            "id": "e-intern-rmm",
+            "from": "temp-intern",
+            "to": "mgmt-rmm",
+            "via": "rmm-access",
+            "requires": [
+              "rmm-access"
+            ],
+            "workload": null
+          }
+        ]
+      },
+      "expected_violations": 0
+    },
+    {
+      "name": "membership-benign-noise",
+      "env": {
+        "apiVersion": "posture/v0",
+        "kind": "SecurityEnvironment",
+        "meta": {
+          "name": "contoso-lab-membership",
+          "provider": "generic"
+        },
+        "principals": [
+          {
+            "id": "alice",
+            "type": "user",
+            "groups": [
+              "staff",
+              "contractors"
+            ]
+          },
+          {
+            "id": "admin1",
+            "type": "user",
+            "groups": [
+              "it-admins"
+            ]
+          },
+          {
+            "id": "svc-legacy",
+            "type": "service",
+            "groups": [
+              "service-accounts"
+            ]
+          },
+          {
+            "id": "temp-intern",
+            "type": "user",
+            "groups": []
+          }
+        ],
+        "resources": [
+          {
+            "id": "mgmt-rmm",
+            "type": "management_plane",
+            "protection": "required",
+            "admin_groups": [
+              "it-admins"
+            ]
+          },
+          {
+            "id": "backup-vault",
+            "type": "backup",
+            "protection": "required",
+            "admin_groups": [
+              "backup-admins"
+            ]
+          }
+        ],
+        "controls": [
+          {
+            "id": "ca-mfa",
+            "class": "identity",
+            "kind": "mfa_requirement",
+            "state": {
+              "enforced": true,
+              "exceptions": []
+            }
+          },
+          {
+            "id": "rmm-access",
+            "class": "network",
+            "kind": "group_restriction",
+            "state": {
+              "default_deny": true,
+              "allowed_groups": [
+                "it-admins"
+              ]
+            }
+          },
+          {
+            "id": "edr-policy",
+            "class": "endpoint",
+            "kind": "edr_policy",
+            "state": {
+              "active": true,
+              "exclusions": []
+            }
+          },
+          {
+            "id": "backup-isolation",
+            "class": "recovery",
+            "kind": "policy_active",
+            "state": {
+              "active": true
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e-alice-rmm",
+            "from": "alice",
+            "to": "mgmt-rmm",
+            "via": "rmm-access",
+            "requires": [
+              "ca-mfa",
+              "rmm-access"
+            ],
+            "workload": null
+          },
+          {
+            "id": "e-admin1-rmm",
+            "from": "admin1",
+            "to": "mgmt-rmm",
+            "via": "rmm-access",
+            "requires": [
+              "ca-mfa",
+              "rmm-access"
+            ],
+            "workload": null
+          },
+          {
+            "id": "e-alice-backup",
+            "from": "alice",
+            "to": "backup-vault",
+            "via": "backup-agent",
+            "requires": [
+              "edr-policy"
+            ],
+            "workload": "backup-agent"
+          },
+          {
+            "id": "e-svc-backup",
+            "from": "svc-legacy",
+            "to": "backup-vault",
+            "via": "backup-agent",
+            "requires": [
+              "backup-isolation"
+            ],
+            "workload": "backup-agent"
+          },
+          {
+            "id": "e-intern-rmm",
+            "from": "temp-intern",
+            "to": "mgmt-rmm",
+            "via": "rmm-access",
+            "requires": [
+              "rmm-access"
+            ],
+            "workload": null
+          }
+        ]
+      },
+      "expected_violations": 0
+    },
+    {
+      "name": "membership-unguarded-edge",
+      "env": {
+        "apiVersion": "posture/v0",
+        "kind": "SecurityEnvironment",
+        "meta": {
+          "name": "contoso-lab-membership",
+          "provider": "generic"
+        },
+        "principals": [
+          {
+            "id": "alice",
+            "type": "user",
+            "groups": [
+              "staff",
+              "contractors"
+            ]
+          },
+          {
+            "id": "admin1",
+            "type": "user",
+            "groups": [
+              "it-admins"
+            ]
+          },
+          {
+            "id": "svc-legacy",
+            "type": "service",
+            "groups": [
+              "service-accounts"
+            ]
+          },
+          {
+            "id": "temp-intern",
+            "type": "user",
+            "groups": [
+              "staff"
+            ]
+          }
+        ],
+        "resources": [
+          {
+            "id": "mgmt-rmm",
+            "type": "management_plane",
+            "protection": "required",
+            "admin_groups": [
+              "it-admins"
+            ]
+          },
+          {
+            "id": "backup-vault",
+            "type": "backup",
+            "protection": "required",
+            "admin_groups": [
+              "backup-admins"
+            ]
+          }
+        ],
+        "controls": [
+          {
+            "id": "ca-mfa",
+            "class": "identity",
+            "kind": "mfa_requirement",
+            "state": {
+              "enforced": true,
+              "exceptions": []
+            }
+          },
+          {
+            "id": "rmm-access",
+            "class": "network",
+            "kind": "group_restriction",
+            "state": {
+              "default_deny": true,
+              "allowed_groups": [
+                "it-admins"
+              ]
+            }
+          },
+          {
+            "id": "edr-policy",
+            "class": "endpoint",
+            "kind": "edr_policy",
+            "state": {
+              "active": true,
+              "exclusions": []
+            }
+          },
+          {
+            "id": "backup-isolation",
+            "class": "recovery",
+            "kind": "policy_active",
+            "state": {
+              "active": true
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e-alice-rmm",
+            "from": "alice",
+            "to": "mgmt-rmm",
+            "via": "rmm-access",
+            "requires": [
+              "ca-mfa",
+              "rmm-access"
+            ],
+            "workload": null
+          },
+          {
+            "id": "e-admin1-rmm",
+            "from": "admin1",
+            "to": "mgmt-rmm",
+            "via": "rmm-access",
+            "requires": [
+              "ca-mfa",
+              "rmm-access"
+            ],
+            "workload": null
+          },
+          {
+            "id": "e-alice-backup",
+            "from": "alice",
+            "to": "backup-vault",
+            "via": "backup-agent",
+            "requires": [
+              "edr-policy"
+            ],
+            "workload": "backup-agent"
+          },
+          {
+            "id": "e-svc-backup",
+            "from": "svc-legacy",
+            "to": "backup-vault",
+            "via": "backup-agent",
+            "requires": [
+              "backup-isolation"
+            ],
+            "workload": "backup-agent"
+          },
+          {
+            "id": "e-intern-rmm",
+            "from": "temp-intern",
+            "to": "mgmt-rmm",
+            "via": "rmm-access",
+            "requires": [
+              "rmm-access"
+            ],
+            "workload": null
+          },
+          {
+            "id": "e-legacy-migration",
+            "from": "svc-legacy",
+            "to": "mgmt-rmm",
+            "via": "legacy-migration-link",
+            "requires": [],
+            "workload": null
+          }
+        ]
+      },
+      "expected_violations": 1,
+      "violations": [
+        {
+          "resource": "mgmt-rmm",
+          "principal": "svc-legacy",
+          "path": [
+            "e-legacy-migration"
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "resource": "mgmt-rmm",
+          "principal": "svc-legacy",
+          "path": [
+            "e-legacy-migration"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "membership-combination",
+      "env": {
+        "apiVersion": "posture/v0",
+        "kind": "SecurityEnvironment",
+        "meta": {
+          "name": "contoso-lab-membership",
+          "provider": "generic"
+        },
+        "principals": [
+          {
+            "id": "alice",
+            "type": "user",
+            "groups": [
+              "staff",
+              "contractors"
+            ]
+          },
+          {
+            "id": "admin1",
+            "type": "user",
+            "groups": [
+              "it-admins"
+            ]
+          },
+          {
+            "id": "svc-legacy",
+            "type": "service",
+            "groups": [
+              "service-accounts"
+            ]
+          },
+          {
+            "id": "temp-intern",
+            "type": "user",
+            "groups": [
+              "staff",
+              "contractors"
+            ]
+          }
+        ],
+        "resources": [
+          {
+            "id": "mgmt-rmm",
+            "type": "management_plane",
+            "protection": "required",
+            "admin_groups": [
+              "it-admins"
+            ]
+          },
+          {
+            "id": "backup-vault",
+            "type": "backup",
+            "protection": "required",
+            "admin_groups": [
+              "backup-admins"
+            ]
+          }
+        ],
+        "controls": [
+          {
+            "id": "ca-mfa",
+            "class": "identity",
+            "kind": "mfa_requirement",
+            "state": {
+              "enforced": true,
+              "exceptions": []
+            }
+          },
+          {
+            "id": "rmm-access",
+            "class": "network",
+            "kind": "group_restriction",
+            "state": {
+              "default_deny": true,
+              "allowed_groups": [
+                "it-admins",
+                "contractors"
+              ]
+            }
+          },
+          {
+            "id": "edr-policy",
+            "class": "endpoint",
+            "kind": "edr_policy",
+            "state": {
+              "active": true,
+              "exclusions": []
+            }
+          },
+          {
+            "id": "backup-isolation",
+            "class": "recovery",
+            "kind": "policy_active",
+            "state": {
+              "active": true
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e-alice-rmm",
+            "from": "alice",
+            "to": "mgmt-rmm",
+            "via": "rmm-access",
+            "requires": [
+              "ca-mfa",
+              "rmm-access"
+            ],
+            "workload": null
+          },
+          {
+            "id": "e-admin1-rmm",
+            "from": "admin1",
+            "to": "mgmt-rmm",
+            "via": "rmm-access",
+            "requires": [
+              "ca-mfa",
+              "rmm-access"
+            ],
+            "workload": null
+          },
+          {
+            "id": "e-alice-backup",
+            "from": "alice",
+            "to": "backup-vault",
+            "via": "backup-agent",
+            "requires": [
+              "edr-policy"
+            ],
+            "workload": "backup-agent"
+          },
+          {
+            "id": "e-svc-backup",
+            "from": "svc-legacy",
+            "to": "backup-vault",
+            "via": "backup-agent",
+            "requires": [
+              "backup-isolation"
+            ],
+            "workload": "backup-agent"
+          },
+          {
+            "id": "e-intern-rmm",
+            "from": "temp-intern",
+            "to": "mgmt-rmm",
+            "via": "rmm-access",
+            "requires": [
+              "rmm-access"
+            ],
+            "workload": null
+          }
+        ]
+      },
+      "expected_violations": 1,
+      "violations": [
+        {
+          "resource": "mgmt-rmm",
+          "principal": "temp-intern",
+          "path": [
+            "e-intern-rmm"
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "resource": "mgmt-rmm",
+          "principal": "temp-intern",
+          "path": [
+            "e-intern-rmm"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "membership-all",
+      "env": {
+        "apiVersion": "posture/v0",
+        "kind": "SecurityEnvironment",
+        "meta": {
+          "name": "contoso-lab-membership",
+          "provider": "generic"
+        },
+        "principals": [
+          {
+            "id": "alice",
+            "type": "user",
+            "groups": [
+              "staff",
+              "contractors"
+            ]
+          },
+          {
+            "id": "admin1",
+            "type": "user",
+            "groups": [
+              "it-admins"
+            ]
+          },
+          {
+            "id": "svc-legacy",
+            "type": "service",
+            "groups": [
+              "service-accounts"
+            ]
+          },
+          {
+            "id": "temp-intern",
+            "type": "user",
+            "groups": [
+              "contractors"
+            ]
+          }
+        ],
+        "resources": [
+          {
+            "id": "mgmt-rmm",
+            "type": "management_plane",
+            "protection": "required",
+            "admin_groups": [
+              "it-admins"
+            ]
+          },
+          {
+            "id": "backup-vault",
+            "type": "backup",
+            "protection": "required",
+            "admin_groups": [
+              "backup-admins"
+            ]
+          }
+        ],
+        "controls": [
+          {
+            "id": "ca-mfa",
+            "class": "identity",
+            "kind": "mfa_requirement",
+            "state": {
+              "enforced": true,
+              "exceptions": []
+            }
+          },
+          {
+            "id": "rmm-access",
+            "class": "network",
+            "kind": "group_restriction",
+            "state": {
+              "default_deny": true,
+              "allowed_groups": [
+                "it-admins",
+                "contractors"
+              ]
+            }
+          },
+          {
+            "id": "edr-policy",
+            "class": "endpoint",
+            "kind": "edr_policy",
+            "state": {
+              "active": true,
+              "exclusions": []
+            }
+          },
+          {
+            "id": "backup-isolation",
+            "class": "recovery",
+            "kind": "policy_active",
+            "state": {
+              "active": true
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e-alice-rmm",
+            "from": "alice",
+            "to": "mgmt-rmm",
+            "via": "rmm-access",
+            "requires": [
+              "ca-mfa",
+              "rmm-access"
+            ],
+            "workload": null
+          },
+          {
+            "id": "e-admin1-rmm",
+            "from": "admin1",
+            "to": "mgmt-rmm",
+            "via": "rmm-access",
+            "requires": [
+              "ca-mfa",
+              "rmm-access"
+            ],
+            "workload": null
+          },
+          {
+            "id": "e-alice-backup",
+            "from": "alice",
+            "to": "backup-vault",
+            "via": "backup-agent",
+            "requires": [
+              "edr-policy"
+            ],
+            "workload": "backup-agent"
+          },
+          {
+            "id": "e-svc-backup",
+            "from": "svc-legacy",
+            "to": "backup-vault",
+            "via": "backup-agent",
+            "requires": [
+              "backup-isolation"
+            ],
+            "workload": "backup-agent"
+          },
+          {
+            "id": "e-intern-rmm",
+            "from": "temp-intern",
+            "to": "mgmt-rmm",
+            "via": "rmm-access",
+            "requires": [
+              "rmm-access"
+            ],
+            "workload": null
+          },
+          {
+            "id": "e-legacy-migration",
+            "from": "svc-legacy",
+            "to": "mgmt-rmm",
+            "via": "legacy-migration-link",
+            "requires": [],
+            "workload": null
+          }
+        ]
+      },
+      "expected_violations": 2,
+      "violations": [
+        {
+          "resource": "mgmt-rmm",
+          "principal": "svc-legacy",
+          "path": [
+            "e-legacy-migration"
+          ]
+        },
+        {
+          "resource": "mgmt-rmm",
+          "principal": "temp-intern",
+          "path": [
+            "e-intern-rmm"
           ]
         }
       ]

@@ -28,6 +28,18 @@ Without installing: prefix with `PYTHONPATH=src`. After
 ## Extending
 
 Control kinds and mutation ops are registered packs in
-`src/scme/modules/`. The registries (`EFFECTIVE_FOR`, `MUTATION_OPS`) are the
-plugin surface. Semantics and the cross-track contract live in
-`../docs/architecture.md` and `../schema/`.
+`src/scme/modules/`. The registries (`EFFECTIVE_FOR`, `MUTATION_OPS`,
+`PRINCIPAL_OPS`, `ENV_OPS`) are the plugin surface. Mutations target
+controls, principals (group membership), or edges (reachability);
+see `../docs/adr/0004-people-and-reachability-targets.md`.
+Semantics and the cross-track contract live in `../docs/architecture.md`
+and `../schema/`.
+
+## Examples
+
+- `examples/baseline.env.json` + `examples/mutations.json`: the core story.
+  An MFA exception and a group grant each look benign; together they open
+  the management path. `mutate` reports the minimal violating subset.
+- `examples/membership.env.json` + `examples/membership.mutations.json`:
+  people and reachability drift. A group grant plus a membership change open
+  a path; an unguarded edge added by a migration breaks it alone.

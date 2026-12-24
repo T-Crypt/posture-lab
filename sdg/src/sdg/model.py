@@ -131,6 +131,10 @@ class SecurityEnvironment:
                 if cid not in control_ids:
                     raise DriftError(f"edge {edge.id!r}: unknown required control {cid!r}")
 
+    def validate(self) -> None:
+        """Public structural validation; call after applying events."""
+        self._validate()
+
     def to_dict(self) -> dict[str, Any]:
         return {
             "apiVersion": API_VERSION,
@@ -153,6 +157,9 @@ class SecurityEnvironment:
 
     def control(self, cid: str) -> Control | None:
         return next((c for c in self.controls if c.id == cid), None)
+
+    def edge(self, eid: str) -> Edge | None:
+        return next((e for e in self.edges if e.id == eid), None)
 
 
 def _req_str(data: dict[str, Any], key: str, context: str) -> str:
