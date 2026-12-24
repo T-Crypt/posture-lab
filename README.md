@@ -44,7 +44,9 @@ Try the engines against the bundled examples:
 `--help` on either CLI lists its full command set. sdg can also fetch a real
 tenant read-only (device-code login; data lands in gitignored `.tenant-data/`,
 adr/0006): `entra-login`, `entra-fetch-audit`, `entra-fetch-ca`,
-`entra-fetch-group-members`, `entra-import`, `entra-build-baseline`.
+`entra-fetch-group-members`, `entra-import`, `entra-build-baseline`. For a
+Windows host, `firewall-build-baseline` turns a firewall rule export into a
+baseline; the secedit and group-policy adapters are open roadmap items.
 
 Install a package editable when you want the `scme` / `sdg` commands on PATH:
 
@@ -69,6 +71,8 @@ Install a package editable when you want the `scme` / `sdg` commands on PATH:
   registries there are the plugin surface; see the module docstring.
 - New audit-log adapters: `sdg/src/sdg/adapters/`, one module per source. The
   adapter contract is "yield ChangeEvent objects"; see `sdg/src/sdg/events.py`.
+- New baseline builders from exported data: `sdg/src/sdg/export/`, one module
+  per source format; `entra.py` and `firewall.py` live there.
 - Contract changes: edit `schema/`, regenerate the conformance cases with
   `scripts/generate_conformance.py`, and run both test suites. Both suites
   execute the same conformance cases; that is how the tracks stay aligned.
