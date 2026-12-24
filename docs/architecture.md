@@ -12,7 +12,8 @@ JSON documents describing security state, provider-agnostic. Top level:
 Full field reference: `schema/security-environment.schema.json`.
 
 - **Principal**: an actor (user, service, device, group) with group
-  memberships.
+  memberships and an optional `permissions` list (permission labels it
+  declares/holds; audited by the least_privilege invariant).
 - **Resource**: a protected thing (management plane, data, backup, network,
   application). `protection: required` opts it into the invariant.
   `admin_groups` lists groups whose members are legitimate for the resource
@@ -22,7 +23,9 @@ Full field reference: `schema/security-environment.schema.json`.
   semantics), and free-form `state`.
 - **Edge**: directed reachability from a principal to a principal or
   resource, `via` a mechanism, `requires` a list of control ids, optional
-  `workload` label for kind-specific logic.
+  `workload` label for kind-specific logic, and an optional `grants` list
+  (permission labels an open traversal grants; the least_privilege invariant
+  computes a principal's reachable permissions as the union of these).
 
 ## Evaluation semantics
 
@@ -43,6 +46,15 @@ Deterministic; the same inputs always produce the same report.
 4. **Invariant v0 (protected_resources)**: for every resource with
    `protection: required`, no open path may exist from any principal outside
    its `admin_groups`. Each such path is one violation.
+
+protected_resources is the first member of a pluggable invariant suite
+(`scme/src/scme/invariants.py`, `scme invariants`): each invariant is a
+registered `(env, baseline) -> findings` function. Alongside it ship
+`admin_reachability` (a required resource's declared admins must be able to
+reach it), `separation_of_duties` (no principal holds both an approval-gated
+and an execution-gated open path to a resource; approval edges are guarded by
+workflow-class controls), and `least_privilege` (a principal's reachable
+permissions must not exceed the permissions it holds).
 
 Unknown control kinds are errors, not silent passes.
 

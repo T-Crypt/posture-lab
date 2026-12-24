@@ -31,7 +31,12 @@
       "properties": {
         "id": { "type": "string", "minLength": 1 },
         "type": { "enum": ["user", "service", "device", "group"], "default": "user" },
-        "groups": { "type": "array", "items": { "type": "string" } }
+        "groups": { "type": "array", "items": { "type": "string" } },
+        "permissions": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Permission labels the principal declares/holds. Used by the least_privilege invariant: a held permission no open path grants is a stale entitlement."
+        }
       }
     },
     "resource": {
@@ -74,7 +79,12 @@
           "items": { "type": "string" },
           "description": "Control ids guarding this edge. The edge is blocked when at least one required control is effective for the traversing principal."
         },
-        "workload": { "type": ["string", "null"], "description": "Optional workload label used by kind-specific evaluators, e.g. edr_policy exclusions." }
+        "workload": { "type": ["string", "null"], "description": "Optional workload label used by kind-specific evaluators, e.g. edr_policy exclusions." },
+        "grants": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Permission labels an open traversal of this edge grants. Used by the least_privilege invariant to compute a principal's reachable permissions."
+        }
       }
     }
   }

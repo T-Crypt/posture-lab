@@ -27,6 +27,22 @@ disable); the heaviest active policy alone guards 29 reachability pairs.
   pair. Over the real tenant's control-disable set: 7 load-bearing singles,
   0 interacting pairs - the 4 report-only policies are true no-ops, not
   hidden pairwise traps.
+- Pluggable posture invariants (`scme invariants`, `scme/src/scme/invariants.py`,
+  roadmap scme #2): a registry of (env, baseline) -> findings checks, run as a
+  suite or individually. Three new invariants beyond protected_resources:
+  admin_reachability (a required resource's declared admins must be able to
+  reach it), separation_of_duties (no principal holds both an approval-gated
+  and an execution-gated open path to a resource; approval edges are those
+  guarded by workflow-class controls), and least_privilege (a principal's
+  reachable permissions, the union of edge `grants` over unblocked traversals,
+  must not exceed what it holds; stale entitlements and shadow access are
+  both reported). Two optional IR fields carry least-privilege:
+  `Principal.permissions` and `Edge.grants`, additive and backward-compatible
+  (schema updated, conformance snapshots regenerated). The fixture
+  `invariants.env.json` exercises all four; the real tenant baseline runs the
+  suite clean (75 protected_resources findings, the other three no-op on the
+  CA subset, which carries no admin_groups, workflow controls, or
+  permissions).
 - Delegated device-code login and read-only Graph fetches
   (`sdg/src/sdg/auth/entra.py`, `sdg entra-login`,
   `sdg entra-fetch-audit`, `sdg entra-fetch-ca`), validated against a
@@ -55,6 +71,10 @@ disable); the heaviest active policy alone guards 29 reachability pairs.
    holds more permissions than its role declares), segregation of duties
    (approval and execution paths disjoint), recovery independence (backup
    restore path does not depend on the primary path's controls).
+   (Least-privilege, segregation-of-duties, and admin-reachability landed
+   2026-12-23 as `scme invariants`, see Completed. Recovery independence is
+   still open: it needs a backup-to-primary link in the IR, which the current
+   model has no field for.)
 3. Pairwise minimization: when single-disable essentiality shows a control is
    redundant alone, test it against each partner to find the pairs that
    matter. The membership story already shows pair behavior (g1+g2); make it

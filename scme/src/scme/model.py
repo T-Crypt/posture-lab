@@ -31,6 +31,7 @@ class Principal:
     id: str
     type: str = "user"
     groups: list[str] = field(default_factory=list)
+    permissions: list[str] = field(default_factory=list)
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Principal:
@@ -38,10 +39,20 @@ class Principal:
         ptype = data.get("type", "user")
         if ptype not in PRINCIPAL_TYPES:
             raise ModelError(f"principal {pid!r}: unknown type {ptype!r}")
-        return cls(id=pid, type=ptype, groups=list(data.get("groups", [])))
+        return cls(
+            id=pid,
+            type=ptype,
+            groups=list(data.get("groups", [])),
+            permissions=list(data.get("permissions", [])),
+        )
 
     def to_dict(self) -> dict[str, Any]:
-        return {"id": self.id, "type": self.type, "groups": list(self.groups)}
+        return {
+            "id": self.id,
+            "type": self.type,
+            "groups": list(self.groups),
+            "permissions": list(self.permissions),
+        }
 
 
 @dataclass
@@ -108,6 +119,7 @@ class Edge:
     via: str
     requires: list[str] = field(default_factory=list)
     workload: str | None = None
+    grants: list[str] = field(default_factory=list)
 
     @classmethod
     def from_dict(cls, data: dict[str, Any], index: int) -> Edge:
@@ -119,6 +131,7 @@ class Edge:
             via=_req_str(data, "via", f"edge {eid}"),
             requires=list(data.get("requires", [])),
             workload=data.get("workload"),
+            grants=list(data.get("grants", [])),
         )
 
     def to_dict(self) -> dict[str, Any]:
@@ -129,6 +142,7 @@ class Edge:
             "via": self.via,
             "requires": list(self.requires),
             "workload": self.workload,
+            "grants": list(self.grants),
         }
 
 

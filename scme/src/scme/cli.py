@@ -6,6 +6,7 @@ Commands:
     scme essential <env>                      per-control essentiality
     scme minimize <env>                       minimal disable-set that still violates
     scme pairs <env> [--mutations <f>]        interactions: pairs that matter only together
+    scme invariants <env> [--invariant NAME]  full posture invariant suite
 
 Exit codes: 0 clean/informational, 1 violations found, 2 error.
 """
@@ -20,6 +21,7 @@ from typing import Any
 from scme import __version__
 from scme.essential import essentiality
 from scme.evaluator import evaluate, report
+from scme.invariants import INVARIANTS, report_invariants
 from scme.minimize import minimize, violation_key
 from scme.model import ModelError, SecurityEnvironment
 from scme.modules import RegistryError
@@ -68,6 +70,17 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_pairs.add_argument("--json", action="store_true", help="machine-readable output")
     p_pairs.set_defaults(func=_cmd_pairs)
+
+    p_inv = sub.add_parser("invariants", help="full posture invariant suite")
+    p_inv.add_argument("env", help="path to a SecurityEnvironment JSON file")
+    p_inv.add_argument(
+        "--invariant",
+        action="append",
+        dest="invariants",
+        help=f"run only this invariant (repeatable); available: {', '.join(sorted(INVARIANTS))}",
+    )
+    p_inv.add_argument("--json", action="store_true", help="machine-readable output")
+    p_inv.set_defaults(func=_cmd_invariants)
 
     return parser
 
@@ -251,6 +264,23 @@ def _cmd_pairs(args: argparse.Namespace) -> int:
             lines.append(f"      {v['principal']} -> {v['resource']} via {' -> '.join(v['path'])}")
     _emit(payload, args.json, "\n".join(lines))
     return 0
+
+
+def _cmd_invariants(args: argparse.Namespace) -> int:
+    env = SecurityEnvironment.load(args.env)
+    result = report_invariants(env, names=args.invariants)
+    payload = dict(result)
+    lines = [
+        f"environment: {result['environment']}",
+        f"invariants run: {', '.join(result['invariants_run'])}",
+        f"findings: {len(result['findings'])} ({'OK' if result['ok'] else 'VIOLATED'})",
+    ]
+    for name, count in sorted(result["counts_by_invariant"].items()):
+        lines.append(f"  {name}: {count}")
+    for f in result["findings"]:
+        lines.append(f"  [{f['invariant']}] {f['detail']}")
+    _emit(payload, args.json, "\n".join(lines))
+    return 0 if result["ok"] else 1
 
 
 def main(argv: list[str] | None = None) -> int:
