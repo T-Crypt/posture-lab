@@ -2,7 +2,7 @@
 
 Both tracks implement the same contract: the Security Environment IR
 (`posture/v0`) and one invariant family. Neither package imports the other.
-The contract lives in `schema/` and is enforced on both sides by
+The contract lives in `schema/`; both test suites enforce it by executing
 `schema/conformance/v0/evaluator-cases.json`.
 
 ## Security Environment IR (posture/v0)
@@ -16,8 +16,8 @@ Full field reference: `schema/security-environment.schema.json`.
   declares/holds; audited by the least_privilege invariant).
 - **Resource**: a protected thing (management plane, data, backup, network,
   application). `protection: required` opts it into the invariant.
-  `admin_groups` lists groups whose members are legitimate for the resource
-  and are skipped by evaluation. `backup_of` (optional) names the primary
+  `admin_groups` lists groups whose members are legitimate for the resource;
+  evaluation skips those members. `backup_of` (optional) names the primary
   resource this one backs up; the recovery_independence invariant audits it.
 - **Control**: a defensive control with a `class` (identity, endpoint,
   network, cloud_permission, workflow, recovery), a `kind` (evaluator
@@ -64,7 +64,7 @@ protected_resources is the first member of a pluggable invariant suite
 registered `(env, baseline) -> findings` function. Alongside it ship
 `admin_reachability` (a required resource's declared admins must be able to
 reach it), `separation_of_duties` (no principal holds both an approval-gated
-and an execution-gated open path to a resource; approval edges are guarded by
+and an execution-gated open path to a resource; approval edges require
 workflow-class controls), `least_privilege` (a principal's reachable
 permissions must not exceed the permissions it holds), and
 `recovery_independence` (a recovery edge to a resource that declares
@@ -106,7 +106,8 @@ Unknown control kinds are errors, not silent passes.
 
 - `events.py` defines `ChangeEvent` and the JSONL adapter. The adapter
   contract for future sources (Entra audit logs, Group Policy, firewall
-  diffs): yield `ChangeEvent` objects; ordering is normalized to `(ts, id)`.
+  diffs): yield `ChangeEvent` objects; `load_jsonl` stable-sorts them by
+  `(ts, id)`.
 - Event targets are `control:<id>`, `principal:<id>`, or `edge:<id>`
   (adr/0004), plus the `audit:<id>` passthrough kind for source adapters
   (adr/0005): recorded on the timeline, never evaluated, never reverted.
@@ -136,7 +137,7 @@ Unknown control kinds are errors, not silent passes.
     baseline value) that cleans the first-break environment, verified by
     re-evaluation.
   - alternative revert sets: every other inclusion-minimal revert set, so
-    the report shows the restore options, not just one.
+    the report lists every minimal restore option.
   - field-level revert: `minimal_field_revert` splits one event into its
     individually revertible fields (state keys, group changes, edge
     attributes) and returns the smallest subset whose revert to baseline

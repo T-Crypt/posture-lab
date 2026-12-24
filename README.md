@@ -15,9 +15,9 @@ perturb the state of an organization's defensive controls.
 The tracks live in one repo and share no code; neither package imports the
 other. Their contract is the JSON Schema in `schema/` plus the conformance
 cases in `schema/conformance/`, which both test suites execute.
-`scripts/drift_bridge.py` bridges them: it replays sdg's reconstructed drift as
-scme mutations, so mutation analysis can run over real drift without either
-package depending on the other. Rationale:
+`scripts/drift_bridge.py` converts an sdg ChangeEvent drift history into scme
+mutations, so mutation analysis can run over real drift without either package
+depending on the other. Rationale:
 `docs/adr/0001-two-independent-tracks.md`.
 
 Status: v0 working research slice. Python 3.11+, stdlib-only core; the one
@@ -64,5 +64,5 @@ Install a package editable when you want the `scme` / `sdg` commands on PATH:
 - New audit-log adapters: `sdg/src/sdg/adapters/`, one module per source. The
   adapter contract is "yield ChangeEvent objects"; see `sdg/src/sdg/events.py`.
 - Contract changes: edit `schema/`, regenerate the conformance cases with
-  `scripts/generate_conformance.py`, and run both test suites. The conformance
-  cases are the alignment mechanism between the tracks, not copy-paste.
+  `scripts/generate_conformance.py`, and run both test suites. Both suites
+  execute the same conformance cases; that is how the tracks stay aligned.

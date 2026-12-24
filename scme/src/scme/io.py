@@ -1,13 +1,13 @@
-"""Input loading: JSON by default, YAML when the file extension asks for it.
+"""Input loading: JSON by default; YAML when the path ends in .yaml or .yml.
 
-The core stays stdlib-only (adr/0003). YAML is an optional extension that uses
-pyyaml only when a ``.yaml``/``.yml`` file is actually loaded and pyyaml is
-installed (adr/0009); JSON always works with no dependency, so a checkout with
-no third-party packages parses every ``.json`` input exactly as before.
+The core stays stdlib-only (adr/0003). YAML is an optional extension: the
+loader imports pyyaml only when it parses a ``.yaml``/``.yml`` file, and only
+if pyyaml is installed (adr/0009). JSON always works with no dependency, so a
+checkout with no third-party packages parses every ``.json`` input as before.
 
-Dispatch is on the file suffix, not on content: a ``.json`` file (or any suffix
-that is not YAML) is parsed with the stdlib ``json`` module, and a YAML suffix
-is parsed with ``yaml.safe_load``.
+Dispatch is on the file suffix, not on content: ``load_document`` parses a
+``.json`` file (or any suffix that is not YAML) with the stdlib ``json``
+module, and a YAML suffix with ``yaml.safe_load``.
 """
 
 from __future__ import annotations

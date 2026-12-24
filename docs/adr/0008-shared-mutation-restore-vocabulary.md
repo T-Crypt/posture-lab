@@ -49,8 +49,7 @@ Rules that make the mapping well-defined:
 
 ## Conformance seam
 
-The mapping is enforced, not just documented, through the shared conformance
-cases. The mirrored fixture stories are the test: for each story, sdg's
+The shared conformance cases enforce the mapping. The mirrored fixture stories are the test: for each story, sdg's
 minimal revert set and scme's reverse-mutation set, applied to the same
 mutated environment, must produce environments the shared evaluator treats as
 equivalent - identical violations, and clean when the story's invariant was

@@ -13,11 +13,11 @@ adr/0003's zero-install guarantee.
 ## Decision
 
 - YAML is an optional input format, not a core dependency. `scme.io.load_document`
-  dispatches on the file suffix: `.json` (and any non-YAML suffix) is parsed with
-  the stdlib `json` module; `.yaml`/`.yml` is parsed with `yaml.safe_load`.
-- pyyaml is imported lazily, only when a YAML file is actually loaded. A checkout
-  with no third-party packages still parses every `.json` input and runs the whole
-  suite; the YAML tests skip cleanly via `pytest.importorskip("yaml")`.
+  dispatches on the file suffix: it parses `.json` (and any non-YAML suffix) with
+  the stdlib `json` module, and `.yaml`/`.yml` with `yaml.safe_load`.
+- The loader imports pyyaml only when it parses a YAML file. A checkout with no
+  third-party packages still parses every `.json` input and runs the whole suite;
+  the YAML tests skip via `pytest.importorskip("yaml")`.
 - Both scme input loaders accept YAML: `SecurityEnvironment.load` (environments)
   and `load_mutations` (mutation packs). A parse error surfaces as the loader's
   existing error type (`ModelError` / `RegistryError`) with the path in the
@@ -37,10 +37,10 @@ Positive:
 
 Negative:
 
-- YAML support is unavailable until pyyaml is installed; the error names the
-  missing dependency and the `.json` fallback.
-- `safe_load` plus the structural validation cover the shapes the IR uses; YAML
-  features the IR does not model (anchors, tags, multi-doc streams) are not
-  special-cased.
+- The YAML path needs pyyaml installed; without it the error names the missing
+  dependency and points at the `.json` fallback.
+- `safe_load` plus structural validation cover the shapes the IR uses. The loader
+  does not special-case YAML features the IR does not model, such as anchors,
+  tags, or multi-document streams.
 - sdg still loads JSON only. If sdg ever needs YAML input it gets its own copy of
   the dispatch, because the packages stay independent (adr/0001).

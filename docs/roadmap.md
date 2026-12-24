@@ -10,8 +10,8 @@ capability, per track.
   (adr/0003) while `.yaml`/`.yml` loads through pyyaml as an optional extra
   (`scme[yaml]`). Both scme input loaders accept it - `SecurityEnvironment.load`
   and `load_mutations` - with parse errors surfacing as the loader's existing
-  error type. A YAML document loads to the same IR as its JSON original; the
-  cross-format equivalence is tested. adr/0009.
+  error type. A YAML document loads to the same IR as its JSON original; a test
+  pins the cross-format equivalence. adr/0009.
 - Cross-track drift bridge (`scripts/drift_bridge.py`, roadmap cross-track #1):
   a repo-level module that converts an sdg ChangeEvent drift history into the
   scme mutations that reproduce it, plus a `verify` mode that replays the drift
@@ -174,8 +174,8 @@ disable); the heaviest active policy alone guards 29 reachability pairs.
    Replace with delta debugging on the apply side plus pairwise interaction
    detection for large histories. (Landed 2026-12-23: delta debugging via
    `ddmin_minimal_violation` for candidate sets over MAX_JOINT_CANDIDATES,
-   see Completed. ddmin finds minimal subsets of any size, so the pairwise
-   pre-filter is subsumed.)
+   see Completed. ddmin finds minimal subsets of any size and subsumes the
+   pairwise pre-filter.)
 4. Field-level revert for repeated changes to the same target: revert
    currently restores the whole baseline value of a principal or edge.
    (Landed 2026-12-23: `minimal_field_revert` plus a `narrower_field_revert`

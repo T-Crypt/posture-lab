@@ -63,4 +63,4 @@ as scope: who is covered, by which policy, guarding which application.
   were 2 adds of report-only policies and 5 updates that did not flip
   enforcement; none of the 321 membership events touched a CA-scoped
   group. The delta machinery is proven by the conformance fixtures; this
-  tenant simply had no opening drift in the window.
+  tenant had no opening drift in the window.

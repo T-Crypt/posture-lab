@@ -47,4 +47,4 @@ adr/0009 landed the YAML the "likely v1" note predicted, as an optional input
 in v0: `scme.io.load_document` parses `.yaml`/`.yml` with pyyaml (an optional
 extra) and `.json` stays stdlib. The IR is still JSON-defined - the schema is
 the contract - and a YAML document loads to the same `posture/v0` IR, so the
-decision here holds; only "no YAML in v0" is superseded.
+decision here holds. adr/0009 supersedes only the "no YAML in v0" line.
