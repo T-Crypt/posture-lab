@@ -8,3 +8,7 @@ build/
 .pytest_cache/
 .ruff_cache/
 .ome/
+
+# Tenant test data and tokens never enter the repo (adr/0006)
+.tenant-data/
+.tenant-cache/

@@ -5,6 +5,10 @@ capability, per track.
 
 ## Completed 2026-12-23 (post-scaffold)
 
+- Delegated device-code login and read-only Graph fetches
+  (`sdg/src/sdg/auth/entra.py`, `sdg entra-login`,
+  `sdg entra-fetch-audit`, `sdg entra-fetch-ca`), validated against a
+  real tenant with zero client data committed (adr/0006).
 - Microsoft Entra audit adapter (`sdg/src/sdg/adapters/entra.py`,
   `sdg entra-import`), built from current public documentation (adr/0005):
   group membership and Conditional Access policy activities map onto

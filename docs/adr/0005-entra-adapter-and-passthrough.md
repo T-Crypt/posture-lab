@@ -85,7 +85,31 @@ Negative:
   Genealogy over real CA history shows that a policy flipped, not what it
   required. Full CA kind is roadmap.
 - Member resolution beyond the User-typed target is best effort; the
-  additionalDetails fallback is a heuristic until a tenant sample proves or
-  disproves it. Unresolvable entries passthrough loudly.
+  additionalDetails fallback is a heuristic. Unresolvable entries
+  passthrough loudly. (Validated 2026-12-23: a real tenant's unresolved
+  entries were Device-typed members; resolution now accepts them.)
 - A fourth target kind exists (audit). It is sdg-internal: scme mutations
   never target it, and the evaluator ignores it by construction.
+
+## Validation findings (real tenant, 2026-12-23)
+
+Replaying a production tenant's 30-day export (2080 entries) through the
+adapter surfaced three divergences between the docs catalog and emitted
+reality, all fixed and tested:
+
+1. Activity-name casing: the tenant logs "Update conditional access
+   policy" where the catalog says "Update Conditional Access policy".
+   Activity matching is case-insensitive (GROUP_ACTIVITIES_BY_KEY,
+   CA_ACTIVITIES_BY_KEY).
+2. Device members: "Add member to group" entries can carry a
+   Device-typed target instead of User. Member resolution accepts User
+   first, then Device; devices are valid IR principals.
+3. In-history deletes: a policy deleted and re-added inside one export
+   needs a simulated control-existence set (created and deleted controls
+   tracked in replay order) so a later update of a deleted control is
+   emitted as create, not an update that replay would reject.
+
+The cold-start downgrade (update to create for controls the baseline
+predates) and the create-to-update downgrade (policy already exists) are
+covered by the same simulated set. Full pipeline proof: 2080 entries in,
+328 mapped events, 2019 replay versions, final state clean.

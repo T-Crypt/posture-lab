@@ -34,6 +34,14 @@ Run the engines against the bundled examples:
     PYTHONPATH=sdg/src python3 -m sdg blame --env sdg/examples/baseline.env.json --events sdg/examples/audit.jsonl
     PYTHONPATH=sdg/src python3 -m sdg restore-plan --env sdg/examples/baseline.env.json --events sdg/examples/audit.jsonl
 
+Real tenant testing (device-code login, read-only fetches; data lands in
+gitignored `.tenant-data/`, tokens in `~/.cache/posture-lab/`, adr/0006):
+
+    PYTHONPATH=sdg/src python3 -m sdg entra-login
+    PYTHONPATH=sdg/src python3 -m sdg entra-fetch-audit --days 30 --out .tenant-data/audit-real.json
+    PYTHONPATH=sdg/src python3 -m sdg entra-fetch-ca --out .tenant-data/ca-real.json
+    PYTHONPATH=sdg/src python3 -m sdg entra-import --input .tenant-data/audit-real.json --out .tenant-data/events-real.jsonl
+
 Install a package editable when you want the `scme` / `sdg` commands on PATH:
 
     uv pip install -e scme

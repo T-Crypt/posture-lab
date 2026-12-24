@@ -83,6 +83,13 @@ CA_ACTIVITIES = {
     "Delete Conditional Access policy": "delete",
 }
 
+# Real tenants do not always emit the catalog's casing: a production tenant
+# verified 2026-12-23 logs "Update conditional access policy" (lowercase)
+# where the activity catalog says "Update Conditional Access policy".
+# Match case-insensitively so both spellings map.
+GROUP_ACTIVITIES_BY_KEY = {k.lower(): v for k, v in GROUP_ACTIVITIES.items()}
+CA_ACTIVITIES_BY_KEY = {k.lower(): v for k, v in CA_ACTIVITIES.items()}
+
 _GUID = re.compile(r"^[0-9a-fA-F]{8}-([0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$")
 
 
@@ -136,16 +143,19 @@ def adapt_entries(
     stats: Counter[str] = Counter()
     stats["total_entries"] = len(entries)
     events: list[ChangeEvent] = []
-    # Process in replay order so created_here below matches what replay sees.
+    # Process in replay order so the simulated control set below matches what
+    # replay will see.
     entries = sorted(
         entries, key=lambda e: (_normalize_ts(e.get("activityDateTime")), str(e.get("id") or ""))
     )
-    # Controls created by earlier events in this same export: baseline
-    # awareness must see them, or a later delete/update of them would be
-    # misrouted as "not in baseline".
-    created_here: set[str] = set()
+    # Simulated control existence: starts from the baseline and follows every
+    # create/delete in the export, so an update after an in-history delete is
+    # routed as a create instead of failing replay with "does not exist".
+    simulated_controls = (
+        {c.id for c in baseline.controls} if baseline is not None else None
+    )
     for entry in entries:
-        event = _adapt_one(entry, baseline, stats, created_here)
+        event = _adapt_one(entry, baseline, stats, simulated_controls)
         if event is not None:
             events.append(event)
     events.sort(key=lambda e: (e.ts, e.id))
@@ -156,7 +166,7 @@ def _adapt_one(
     entry: dict[str, Any],
     baseline: SecurityEnvironment | None,
     stats: Counter[str],
-    created_here: set[str],
+    simulated_controls: set[str] | None,
 ) -> ChangeEvent | None:
     activity = entry.get("activityDisplayName")
     if not isinstance(activity, str) or not activity:
@@ -172,10 +182,12 @@ def _adapt_one(
     ts = _normalize_ts(entry.get("activityDateTime"))
     common = {"actor": actor, "ts": ts, "source": SOURCE}
 
-    if activity in GROUP_ACTIVITIES:
+    if activity.lower() in GROUP_ACTIVITIES_BY_KEY:
         return _adapt_group_activity(entry, activity, common, baseline, stats)
-    if activity in CA_ACTIVITIES:
-        return _adapt_ca_activity(entry, activity, common, baseline, stats, created_here)
+    if activity.lower() in CA_ACTIVITIES_BY_KEY:
+        return _adapt_ca_activity(
+            entry, activity, common, baseline, stats, simulated_controls
+        )
 
     stats["passthrough_unmapped_activity"] += 1
     return _passthrough(entry, f"unmapped activity {activity!r}", stats, common=common)
@@ -191,7 +203,7 @@ def _adapt_group_activity(
     baseline: SecurityEnvironment | None,
     stats: Counter[str],
 ) -> ChangeEvent:
-    operation, is_owner = GROUP_ACTIVITIES[activity]
+    operation, is_owner = GROUP_ACTIVITIES_BY_KEY[activity.lower()]
     group_target = _find_target(entry, "group")
     member = _member_from_entry(entry)
     note = activity + (" (owner)" if is_owner else "")
@@ -222,10 +234,15 @@ def _member_from_entry(entry: dict[str, Any]) -> str | None:
     """Identify the member of a group operation, best effort, documented order.
 
     1. A User-typed targetResource (id, or userPrincipalName when id is null).
-    2. An additionalDetails value that looks like a GUID or a UPN.
+    2. A Device-typed targetResource: devices are valid group members and
+       valid principals in the IR (a real tenant verified 2026-12-23 logs
+       Device+Group pairs for this activity).
+    3. An additionalDetails value that looks like a GUID or a UPN.
     """
-    for target in _targets(entry):
-        if _resource_type(target) == "user":
+    for rtype in ("user", "device"):
+        for target in _targets(entry):
+            if _resource_type(target) != rtype:
+                continue
             identifier = target.get("id") or target.get("userPrincipalName")
             if isinstance(identifier, str) and identifier:
                 return identifier
@@ -245,9 +262,9 @@ def _adapt_ca_activity(
     common: dict[str, Any],
     baseline: SecurityEnvironment | None,
     stats: Counter[str],
-    created_here: set[str],
+    simulated_controls: set[str] | None,
 ) -> ChangeEvent | None:
-    operation = CA_ACTIVITIES[activity]
+    operation = CA_ACTIVITIES_BY_KEY[activity.lower()]
     new_state, old_state, policy_id = _ca_states(entry)
     if policy_id is None:
         policy_target = _find_target(entry, "policy")
@@ -257,13 +274,16 @@ def _adapt_ca_activity(
         stats["passthrough_ca_no_policy_id"] += 1
         return _passthrough(entry, "policy id not found", stats, common=common, note=activity)
     control_id = CONTROL_PREFIX + str(policy_id)
-    in_baseline = baseline is not None and baseline.control(control_id) is not None
-    exists_for_replay = in_baseline or control_id in created_here
+    # Without a baseline there is nothing to simulate against; replay itself
+    # fails loudly on a missing control, which is the honest signal.
+    exists = simulated_controls is None or control_id in simulated_controls
 
     if operation == "delete":
-        if baseline is not None and not exists_for_replay:
+        if simulated_controls is not None and not exists:
             stats["passthrough_control_not_in_baseline"] += 1
             return _passthrough(entry, "control not in baseline", stats, common=common, note=activity)
+        if simulated_controls is not None:
+            simulated_controls.discard(control_id)
         stats["mapped_ca_control"] += 1
         return ChangeEvent(
             id=str(entry.get("id") or "unknown-entry"),
@@ -281,19 +301,20 @@ def _adapt_ca_activity(
     state_after = {"active": new_state}
     state_before = {"active": old_state} if old_state is not None else None
 
-    if baseline is not None and not exists_for_replay and operation == "update":
-        # Cold start: the baseline predates the policy. Create it so replay works.
-        created_here.add(control_id)
+    if simulated_controls is not None and not exists and operation == "update":
+        # Cold start or in-history delete: the control is absent at this
+        # point in replay, so create it instead of updating.
+        simulated_controls.add(control_id)
         stats["downgraded_update_to_create"] += 1
         return ChangeEvent(
             id=str(entry.get("id") or "unknown-entry"),
             target=f"control:{control_id}",
             operation="create",
             state_after={"class": CONTROL_CLASS, "kind": CONTROL_KIND, "state": state_after},
-            note=f"{activity} (control not in baseline; emitted as create)",
+            note=f"{activity} (control not present at this point; emitted as create)",
             **common,
         )
-    if baseline is not None and exists_for_replay and operation == "create":
+    if simulated_controls is not None and exists and operation == "create":
         stats["downgraded_create_to_update"] += 1
         return ChangeEvent(
             id=str(entry.get("id") or "unknown-entry"),
@@ -301,12 +322,12 @@ def _adapt_ca_activity(
             operation="update",
             state_after=state_after,
             state_before=state_before,
-            note=f"{activity} (control already in baseline; emitted as update)",
+            note=f"{activity} (control already present; emitted as update)",
             **common,
         )
 
-    if operation == "create":
-        created_here.add(control_id)
+    if operation == "create" and simulated_controls is not None:
+        simulated_controls.add(control_id)
     stats["mapped_ca_control"] += 1
     return ChangeEvent(
         id=str(entry.get("id") or "unknown-entry"),

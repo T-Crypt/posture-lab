@@ -17,6 +17,11 @@ Two-package research lab. `scme` (Security Control Mutation Engine) and `sdg`
 - **Purity.** Mutations and event replay return new environments; the input
   environment is never mutated in place.
 - Fixtures are JSON, not YAML. The schema is the only file format contract.
+- **Tenant test data never enters git** (adr/0006). Fetches land in
+  `.tenant-data/` (gitignored); tokens cache in `~/.cache/posture-lab/`
+  (0600, outside the repo). Tests run against injected fakes only. Reports
+  and commits quote counts and product vocabulary only, never client
+  identifiers.
 
 ## Build / test
 
@@ -43,6 +48,9 @@ package directory, console commands `scme` and `sdg`.
   Cite the verified documentation sources (URL plus retrieval date) in the
   module docstring; build data shapes from current public docs, never from
   memory.
+- Delegated auth (sdg): `sdg/src/sdg/auth/entra.py` (adr/0006). Device-code
+  login and read-only Graph fetches stay stdlib-only; keep tokens and tenant
+  data out of the repo.
 - Environment fixtures: `*/examples/`. Keep them small enough to read in one
   sitting and to assert exact violation counts on.
 - Conformance cases: regenerate with

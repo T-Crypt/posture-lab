@@ -83,6 +83,11 @@ Unknown control kinds are errors, not silent passes.
 - Source adapters live in `sdg/src/sdg/adapters/`. The Entra adapter
   (`adapters/entra.py`) converts Graph audit exports into events; its module
   docstring cites the verified documentation sources. CLI: `sdg entra-import`.
+- Delegated authentication lives in `sdg/src/sdg/auth/entra.py` (adr/0006):
+  stdlib device-code login plus read-only Graph fetches for audit entries and
+  CA policies. Tokens cache outside the repo (0600); tenant data lands in
+  gitignored `.tenant-data/`. CLI: `sdg entra-login`, `sdg entra-fetch-audit`,
+  `sdg entra-fetch-ca`.
 - `replay.py` applies events to a cloned baseline, revalidates after every
   event, and evaluates every version.
 - `genealogy.py` answers four distinct questions:

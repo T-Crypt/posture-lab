@@ -124,6 +124,16 @@ def test_member_not_identified_becomes_passthrough():
     assert "member not identified" in event.note
 
 
+def test_member_resolution_accepts_device_targets():
+    # Real tenant verified 2026-12-23: device members appear as Device-typed
+    # targetResources next to the Group target.
+    device_target = {"id": "dev-1", "displayName": None, "Type": "Device",
+                     "modifiedProperties": []}
+    entry = base_entry(targetResources=[group_target("g1"), device_target])
+    result = adapt_entries([entry])
+    assert result.events[0].target == "principal:dev-1"
+
+
 def test_remove_member_maps_to_remove_group():
     entry = base_entry(activityDisplayName="Remove member from group",
                        targetResources=[group_target("g1"), user_target("u1", "u@x.com")])
@@ -204,6 +214,38 @@ def test_ca_update_without_state_passthrough():
     assert result.events[0].operation == "record"
 
 
+def test_ca_activity_matching_is_case_insensitive():
+    # Real tenants verified 2026-12-23 emit lowercase "conditional access
+    # policy" where the docs catalog capitalizes it. Both must map.
+    entry = base_entry(
+        activityDisplayName="Update conditional access policy",
+        category="Policy",
+        targetResources=[policy_target("p-ca1")],
+    )
+    entry["targetResources"][0]["modifiedProperties"] = [
+        {"displayName": "Policy", "oldValue": policy_json("p-ca1", "enabled"),
+         "newValue": policy_json("p-ca1", "disabled")}
+    ]
+    result = adapt_entries([entry])
+    assert result.stats["mapped_ca_control"] == 1
+    event = result.events[0]
+    assert event.target == "control:ca-policy-p-ca1"
+    assert event.state_after == {"active": False}
+
+
+def test_ca_add_lowercase_maps_to_create():
+    entry = base_entry(
+        activityDisplayName="Add conditional access policy",
+        category="Policy",
+        targetResources=[policy_target("p-ca3")],
+    )
+    entry["targetResources"][0]["modifiedProperties"] = [
+        {"displayName": "Policy", "oldValue": None, "newValue": policy_json("p-ca3", "enabled")}
+    ]
+    event = adapt_entries([entry]).events[0]
+    assert event.operation == "create"
+
+
 def test_ca_delete_without_baseline_maps():
     entry = base_entry(
         activityDisplayName="Delete Conditional Access policy",
@@ -269,7 +311,7 @@ def test_baseline_downgrades_update_to_create_for_unknown_control():
     event = result.events[0]
     assert result.stats["downgraded_update_to_create"] == 1
     assert event.operation == "create"
-    assert "not in baseline" in event.note
+    assert "not present at this point" in event.note
 
 
 def test_baseline_downgrades_create_to_update_for_known_control():
@@ -285,6 +327,31 @@ def test_baseline_downgrades_create_to_update_for_known_control():
     event = result.events[0]
     assert result.stats["downgraded_create_to_update"] == 1
     assert event.operation == "update"
+
+
+def test_delete_then_update_within_export_becomes_create():
+    # The simulation must follow in-history deletes: after deleting a policy
+    # that the baseline has, a later update of it must be emitted as create,
+    # or replay would fail with "control does not exist".
+    delete_entry = base_entry(
+        id="del-1",
+        activityDateTime="2026-12-01T00:00:00Z",
+        activityDisplayName="Delete Conditional Access policy",
+        category="Policy",
+        targetResources=[policy_target("p-ca1")],
+    )
+    update_entry = base_entry(
+        id="upd-1",
+        activityDateTime="2026-12-02T00:00:00Z",
+        activityDisplayName="Update Conditional Access policy",
+        category="Policy",
+        targetResources=[policy_target("p-ca1")],
+    )
+    update_entry["targetResources"][0]["modifiedProperties"] = [
+        {"displayName": "state", "oldValue": "disabled", "newValue": "enabled"}
+    ]
+    result = adapt_entries([delete_entry, update_entry], baseline=lab_baseline())
+    assert [e.operation for e in result.events] == ["delete", "create"]
 
 
 def test_baseline_rejects_unknown_principal():

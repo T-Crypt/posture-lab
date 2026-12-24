@@ -17,11 +17,23 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from sdg import __version__
 from sdg.adapters.entra import adapt_export
+from sdg.auth.entra import (
+    DEFAULT_CACHE,
+    DEFAULT_CLIENT_ID,
+    DEFAULT_SCOPE,
+    DEFAULT_TENANT,
+    default_since,
+    device_login,
+    fetch_ca_policies,
+    fetch_directory_audits,
+    load_cached_token,
+)
 from sdg.events import ChangeEvent, EventError, load_jsonl
 from sdg.genealogy import analyze
 from sdg.model import DriftError, SecurityEnvironment
@@ -59,6 +71,34 @@ def build_parser() -> argparse.ArgumentParser:
     p_import.add_argument("--out", help="write events here as JSONL; otherwise events go to stdout")
     p_import.add_argument("--json", action="store_true", help="machine-readable summary")
     p_import.set_defaults(func=_cmd_entra_import)
+
+    p_login = sub.add_parser("entra-login", help="device code sign-in to Microsoft Graph")
+    p_login.add_argument("--client-id", default=DEFAULT_CLIENT_ID)
+    p_login.add_argument("--tenant", default=DEFAULT_TENANT)
+    p_login.add_argument("--scope", default=DEFAULT_SCOPE)
+    p_login.add_argument("--token-cache", default=str(DEFAULT_CACHE))
+    p_login.add_argument("--force", action="store_true", help="ignore a valid cached token")
+    p_login.set_defaults(func=_cmd_entra_login)
+
+    p_fetch = sub.add_parser(
+        "entra-fetch-audit", help="fetch directory audit entries from a real tenant"
+    )
+    p_fetch.add_argument("--since", help="ISO 8601 UTC timestamp filter (activityDateTime ge)")
+    p_fetch.add_argument("--days", type=int, default=30, help="default window when --since is absent")
+    p_fetch.add_argument("--out", help="output JSON file; default .tenant-data/audit-<timestamp>.json")
+    p_fetch.add_argument("--token-cache", default=str(DEFAULT_CACHE))
+    p_fetch.add_argument("--client-id", default=DEFAULT_CLIENT_ID)
+    p_fetch.add_argument("--tenant", default=DEFAULT_TENANT)
+    p_fetch.add_argument("--scope", default=DEFAULT_SCOPE)
+    p_fetch.add_argument("--max-pages", type=int, default=20)
+    p_fetch.add_argument("--json", action="store_true", help="machine-readable summary")
+    p_fetch.set_defaults(func=_cmd_entra_fetch_audit)
+
+    p_ca = sub.add_parser("entra-fetch-ca", help="fetch current Conditional Access policies")
+    p_ca.add_argument("--out", help="output JSON; default .tenant-data/ca-policies-<timestamp>.json")
+    p_ca.add_argument("--token-cache", default=str(DEFAULT_CACHE))
+    p_ca.add_argument("--max-pages", type=int, default=10)
+    p_ca.set_defaults(func=_cmd_entra_fetch_ca)
 
     return parser
 
@@ -264,6 +304,103 @@ def _import_summary(path: str, stats: dict[str, int], wrote: str | None, as_json
     if wrote:
         lines.append(wrote)
     return "\n".join(lines)
+
+
+def _cmd_entra_login(args: argparse.Namespace) -> int:
+    token = device_login(
+        client_id=args.client_id,
+        tenant=args.tenant,
+        scope=args.scope,
+        cache_path=Path(args.token_cache),
+        force=args.force,
+    )
+    print(f"authenticated; token cached at {args.token_cache}")
+    print(f"expires in about {max(0, int(token.get('expires_in', 0)))} seconds")
+    return 0
+
+
+def _cmd_entra_fetch_audit(args: argparse.Namespace) -> int:
+    cache_path = Path(args.token_cache)
+    token = load_cached_token(cache_path)
+    if token is None:
+        print("no valid cached token; starting device code sign-in", file=sys.stderr)
+        token = device_login(
+            client_id=args.client_id,
+            tenant=args.tenant,
+            scope=args.scope,
+            cache_path=cache_path,
+        )
+    since = args.since or default_since(args.days)
+    entries = fetch_directory_audits(token["access_token"], since=since, max_pages=args.max_pages)
+    out = Path(args.out) if args.out else _default_audit_path()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps({"value": entries}, indent=2) + "\n", encoding="utf-8")
+
+    summary = _audit_summary(entries, since, str(out))
+    if args.json:
+        print(json.dumps(summary, indent=2))
+    else:
+        lines = [
+            f"entries: {summary['entries']} (since {since})",
+            "written: " + summary["out"] + " (gitignored; client data never committed)",
+        ]
+        if summary["earliest"]:
+            lines.append(f"window: {summary['earliest']} .. {summary['latest']}")
+        categories = ", ".join(f"{k}={v}" for k, v in summary["categories"].items()) or "none"
+        lines.append(f"categories: {categories}")
+        activities = ", ".join(f"{k}={v}" for k, v in summary["activities"][:5]) or "none"
+        lines.append(f"top activities: {activities}")
+        print("\n".join(lines))
+    return 0
+
+
+def _default_audit_path() -> Path:
+    stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
+    return Path(".tenant-data") / f"audit-{stamp}.json"
+
+
+def _cmd_entra_fetch_ca(args: argparse.Namespace) -> int:
+    token = load_cached_token(Path(args.token_cache))
+    if token is None:
+        print("no valid cached token; run sdg entra-login first", file=sys.stderr)
+        return 2
+    policies = fetch_ca_policies(token["access_token"], max_pages=args.max_pages)
+    stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
+    out = Path(args.out) if args.out else Path(".tenant-data") / f"ca-policies-{stamp}.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps({"value": policies}, indent=2) + "\n", encoding="utf-8")
+    states: dict[str, int] = {}
+    for policy in policies:
+        state = policy.get("state") or "unknown"
+        states[state] = states.get(state, 0) + 1
+    print(f"policies: {len(policies)} (written to {out}, gitignored)")
+    print("states: " + (", ".join(f"{k}={v}" for k, v in sorted(states.items())) or "none"))
+    return 0
+
+
+def _audit_summary(entries: list[dict[str, Any]], since: str, out: str) -> dict[str, Any]:
+    """Counts only: no user ids, UPNs, or other client identifiers leave here."""
+    categories: dict[str, int] = {}
+    activities: dict[str, int] = {}
+    stamps: list[str] = []
+    for entry in entries:
+        category = entry.get("category") or "unknown"
+        activity = entry.get("activityDisplayName") or "unknown"
+        categories[category] = categories.get(category, 0) + 1
+        activities[activity] = activities.get(activity, 0) + 1
+        stamp = entry.get("activityDateTime")
+        if isinstance(stamp, str):
+            stamps.append(stamp)
+    stamps.sort()
+    return {
+        "entries": len(entries),
+        "since": since,
+        "earliest": stamps[0] if stamps else None,
+        "latest": stamps[-1] if stamps else None,
+        "categories": dict(sorted(categories.items(), key=lambda kv: -kv[1])),
+        "activities": sorted(activities.items(), key=lambda kv: -kv[1]),
+        "out": out,
+    }
 
 
 def _compact(value: Any) -> str:
