@@ -5,6 +5,7 @@ Commands:
     scme mutate --env <env> --mutations <f>   apply mutations, report violations
     scme essential <env>                      per-control essentiality
     scme minimize <env>                       minimal disable-set that still violates
+    scme pairs <env> [--mutations <f>]        interactions: pairs that matter only together
 
 Exit codes: 0 clean/informational, 1 violations found, 2 error.
 """
@@ -19,10 +20,11 @@ from typing import Any
 from scme import __version__
 from scme.essential import essentiality
 from scme.evaluator import evaluate, report
-from scme.minimize import minimize
+from scme.minimize import minimize, violation_key
 from scme.model import ModelError, SecurityEnvironment
 from scme.modules import RegistryError
 from scme.mutations import Mutation, apply_mutations, load_mutations
+from scme.pairs import pairwise_interactions
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -55,6 +57,17 @@ def build_parser() -> argparse.ArgumentParser:
     p_minimize.add_argument("env", help="path to a SecurityEnvironment JSON file")
     p_minimize.add_argument("--json", action="store_true", help="machine-readable output")
     p_minimize.set_defaults(func=_cmd_minimize)
+
+    p_pairs = sub.add_parser(
+        "pairs", help="interacting pairs: changes that matter only together"
+    )
+    p_pairs.add_argument("env", help="path to a SecurityEnvironment JSON file")
+    p_pairs.add_argument(
+        "--mutations",
+        help="mutation set to analyze; default: disable every control",
+    )
+    p_pairs.add_argument("--json", action="store_true", help="machine-readable output")
+    p_pairs.set_defaults(func=_cmd_pairs)
 
     return parser
 
@@ -167,8 +180,6 @@ def _cmd_minimize(args: argparse.Namespace) -> int:
         )
         return 0
 
-    from scme.minimize import violation_key
-
     base_keys = {violation_key(v) for v in evaluate(env)}
     mutated = apply_mutations(env, minimal)
     new_violations = [
@@ -189,6 +200,55 @@ def _cmd_minimize(args: argparse.Namespace) -> int:
     for m in minimal:
         lines.append(f"  {m.label}")
     lines.append(f"new violations beyond baseline at that set: {len(new_violations)}")
+    _emit(payload, args.json, "\n".join(lines))
+    return 0
+
+
+def _cmd_pairs(args: argparse.Namespace) -> int:
+    env = SecurityEnvironment.load(args.env)
+    if args.mutations:
+        mutations = load_mutations(args.mutations)
+        source = args.mutations
+    else:
+        mutations = [
+            Mutation(
+                target=control.id,
+                target_kind="control",
+                op="disable",
+                args={},
+                id=f"disable {control.id}",
+            )
+            for control in sorted(env.controls, key=lambda c: c.id)
+        ]
+        source = "full control-disable set"
+
+    # env is the baseline: report pairs that open violations beyond what the
+    # environment already carries (same rule as minimize, adr/0007).
+    result = pairwise_interactions(env, mutations, baseline=env)
+
+    payload = {
+        "environment": env.meta.get("name"),
+        "source": source,
+        "mutation_count": len(mutations),
+        "baseline_violations": result["baseline_violations"],
+        "singles": result["singles"],
+        "interacting_pairs": result["interacting_pairs"],
+    }
+    lines = [
+        f"environment: {env.meta.get('name')}",
+        f"analyzed: {len(mutations)} mutations ({source})",
+        f"baseline violations: {result['baseline_violations']}",
+        f"load-bearing alone: {len(result['singles'])}",
+    ]
+    for label in result["singles"]:
+        lines.append(f"  {label}")
+    lines.append(f"interacting pairs (matter only together): {len(result['interacting_pairs'])}")
+    for pair in result["interacting_pairs"]:
+        tag = "both-clean" if pair["both_clean"] else "with-a-load-bearing"
+        first, second = pair["mutations"]
+        lines.append(f"  {first} + {second} [{tag}] -> {len(pair['violations'])} new violation(s)")
+        for v in pair["violations"]:
+            lines.append(f"      {v['principal']} -> {v['resource']} via {' -> '.join(v['path'])}")
     _emit(payload, args.json, "\n".join(lines))
     return 0
 

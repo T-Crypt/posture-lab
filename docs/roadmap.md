@@ -20,6 +20,13 @@ capability, per track.
 collapsing to empty. First essentiality/minimize pass over the real
   baseline: 7 of 11 CA policies load-bearing, 4 report-only (no-ops to
 disable); the heaviest active policy alone guards 29 reachability pairs.
+- Pairwise interaction report (`scme pairs`, `scme/src/scme/pairs.py`):
+  classifies a mutation set into load-bearing singles and pairs that open a
+  violation only in combination, baseline-aware like minimize. Reproduces
+  the membership g1+g2 pair and the baseline ca-mfa+rmm-access redundant
+  pair. Over the real tenant's control-disable set: 7 load-bearing singles,
+  0 interacting pairs - the 4 report-only policies are true no-ops, not
+  hidden pairwise traps.
 - Delegated device-code login and read-only Graph fetches
   (`sdg/src/sdg/auth/entra.py`, `sdg entra-login`,
   `sdg entra-fetch-audit`, `sdg entra-fetch-ca`), validated against a
@@ -51,7 +58,7 @@ disable); the heaviest active policy alone guards 29 reachability pairs.
 3. Pairwise minimization: when single-disable essentiality shows a control is
    redundant alone, test it against each partner to find the pairs that
    matter. The membership story already shows pair behavior (g1+g2); make it
-   a first-class report.
+   a first-class report. (Landed 2026-12-23: `scme pairs`, see Completed.)
 4. Mutation pack loading via entry points so community modules install
    without editing this repo.
 5. Provider adapters that export real environments into the IR: Microsoft
