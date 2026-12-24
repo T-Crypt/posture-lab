@@ -40,6 +40,13 @@ Deterministic; the same inputs always produce the same report.
      `exclusions`.
    - `group_restriction`: effective iff `default_deny` and the principal is
      in no `allowed_groups` entry (`*` disables).
+   - `firewall`: effective iff `active` and the edge's `via` protocol is not
+     in `allow_protocols` and the edge workload is not in `allow_workloads`
+     (an allow rule bypasses inspection).
+   - `backup_immutability`: effective iff `immutable` (recovery control; guards
+     the recovery path while the backup copy is tamper-proof).
+   - `application_scopes`: effective iff `enforced` and the principal is not
+     in `exempted_apps` (OAuth app scope enforcement).
 2. An **edge is blocked** when at least one required control is effective.
    An edge with no required controls is never blocked.
 3. An **open path** is a simple path whose edges are all unblocked.

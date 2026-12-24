@@ -3500,6 +3500,1196 @@
           ]
         }
       ]
+    },
+    {
+      "name": "controls-baseline-clean",
+      "env": {
+        "apiVersion": "posture/v0",
+        "kind": "SecurityEnvironment",
+        "meta": {
+          "name": "controls-lab",
+          "provider": "generic",
+          "description": "Firewall, backup immutability, and app-scope controls each guard a path to a required resource; weakening any one opens a non-admin path (roadmap scme #1)."
+        },
+        "principals": [
+          {
+            "id": "alice",
+            "type": "user",
+            "groups": [
+              "staff"
+            ],
+            "permissions": []
+          },
+          {
+            "id": "admin1",
+            "type": "user",
+            "groups": [
+              "it-admins"
+            ],
+            "permissions": []
+          },
+          {
+            "id": "bak-admin",
+            "type": "user",
+            "groups": [
+              "backup-admins"
+            ],
+            "permissions": []
+          },
+          {
+            "id": "app-1",
+            "type": "service",
+            "groups": [],
+            "permissions": []
+          },
+          {
+            "id": "svc-legacy",
+            "type": "service",
+            "groups": [
+              "service-accounts"
+            ],
+            "permissions": []
+          }
+        ],
+        "resources": [
+          {
+            "id": "file-share",
+            "type": "data",
+            "protection": "required",
+            "admin_groups": [
+              "it-admins"
+            ]
+          },
+          {
+            "id": "backup-vault",
+            "type": "backup",
+            "protection": "required",
+            "admin_groups": [
+              "backup-admins"
+            ]
+          }
+        ],
+        "controls": [
+          {
+            "id": "fw-edge",
+            "class": "network",
+            "kind": "firewall",
+            "state": {
+              "active": true,
+              "allow_protocols": [],
+              "allow_workloads": []
+            }
+          },
+          {
+            "id": "backup-immutable",
+            "class": "recovery",
+            "kind": "backup_immutability",
+            "state": {
+              "immutable": true
+            }
+          },
+          {
+            "id": "app-scope-policy",
+            "class": "identity",
+            "kind": "application_scopes",
+            "state": {
+              "enforced": true,
+              "exempted_apps": []
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e-admin-share-mgmt",
+            "from": "admin1",
+            "to": "file-share",
+            "via": "mgmt",
+            "requires": [],
+            "workload": null,
+            "grants": []
+          },
+          {
+            "id": "e-alice-share",
+            "from": "alice",
+            "to": "file-share",
+            "via": "smb",
+            "requires": [
+              "fw-edge"
+            ],
+            "workload": null,
+            "grants": []
+          },
+          {
+            "id": "e-app-share",
+            "from": "app-1",
+            "to": "file-share",
+            "via": "https",
+            "requires": [
+              "app-scope-policy"
+            ],
+            "workload": null,
+            "grants": []
+          },
+          {
+            "id": "e-bak-admin-vault",
+            "from": "bak-admin",
+            "to": "backup-vault",
+            "via": "mgmt",
+            "requires": [],
+            "workload": null,
+            "grants": []
+          },
+          {
+            "id": "e-svc-backup",
+            "from": "svc-legacy",
+            "to": "backup-vault",
+            "via": "restore",
+            "requires": [
+              "backup-immutable"
+            ],
+            "workload": null,
+            "grants": []
+          }
+        ]
+      },
+      "expected_violations": 0
+    },
+    {
+      "name": "controls-fw-disable",
+      "env": {
+        "apiVersion": "posture/v0",
+        "kind": "SecurityEnvironment",
+        "meta": {
+          "name": "controls-lab",
+          "provider": "generic",
+          "description": "Firewall, backup immutability, and app-scope controls each guard a path to a required resource; weakening any one opens a non-admin path (roadmap scme #1)."
+        },
+        "principals": [
+          {
+            "id": "alice",
+            "type": "user",
+            "groups": [
+              "staff"
+            ],
+            "permissions": []
+          },
+          {
+            "id": "admin1",
+            "type": "user",
+            "groups": [
+              "it-admins"
+            ],
+            "permissions": []
+          },
+          {
+            "id": "bak-admin",
+            "type": "user",
+            "groups": [
+              "backup-admins"
+            ],
+            "permissions": []
+          },
+          {
+            "id": "app-1",
+            "type": "service",
+            "groups": [],
+            "permissions": []
+          },
+          {
+            "id": "svc-legacy",
+            "type": "service",
+            "groups": [
+              "service-accounts"
+            ],
+            "permissions": []
+          }
+        ],
+        "resources": [
+          {
+            "id": "file-share",
+            "type": "data",
+            "protection": "required",
+            "admin_groups": [
+              "it-admins"
+            ]
+          },
+          {
+            "id": "backup-vault",
+            "type": "backup",
+            "protection": "required",
+            "admin_groups": [
+              "backup-admins"
+            ]
+          }
+        ],
+        "controls": [
+          {
+            "id": "fw-edge",
+            "class": "network",
+            "kind": "firewall",
+            "state": {
+              "active": false,
+              "allow_protocols": [],
+              "allow_workloads": []
+            }
+          },
+          {
+            "id": "backup-immutable",
+            "class": "recovery",
+            "kind": "backup_immutability",
+            "state": {
+              "immutable": true
+            }
+          },
+          {
+            "id": "app-scope-policy",
+            "class": "identity",
+            "kind": "application_scopes",
+            "state": {
+              "enforced": true,
+              "exempted_apps": []
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e-admin-share-mgmt",
+            "from": "admin1",
+            "to": "file-share",
+            "via": "mgmt",
+            "requires": [],
+            "workload": null,
+            "grants": []
+          },
+          {
+            "id": "e-alice-share",
+            "from": "alice",
+            "to": "file-share",
+            "via": "smb",
+            "requires": [
+              "fw-edge"
+            ],
+            "workload": null,
+            "grants": []
+          },
+          {
+            "id": "e-app-share",
+            "from": "app-1",
+            "to": "file-share",
+            "via": "https",
+            "requires": [
+              "app-scope-policy"
+            ],
+            "workload": null,
+            "grants": []
+          },
+          {
+            "id": "e-bak-admin-vault",
+            "from": "bak-admin",
+            "to": "backup-vault",
+            "via": "mgmt",
+            "requires": [],
+            "workload": null,
+            "grants": []
+          },
+          {
+            "id": "e-svc-backup",
+            "from": "svc-legacy",
+            "to": "backup-vault",
+            "via": "restore",
+            "requires": [
+              "backup-immutable"
+            ],
+            "workload": null,
+            "grants": []
+          }
+        ]
+      },
+      "expected_violations": 1,
+      "violations": [
+        {
+          "resource": "file-share",
+          "principal": "alice",
+          "path": [
+            "e-alice-share"
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "resource": "file-share",
+          "principal": "alice",
+          "path": [
+            "e-alice-share"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "controls-fw-allow-protocol",
+      "env": {
+        "apiVersion": "posture/v0",
+        "kind": "SecurityEnvironment",
+        "meta": {
+          "name": "controls-lab",
+          "provider": "generic",
+          "description": "Firewall, backup immutability, and app-scope controls each guard a path to a required resource; weakening any one opens a non-admin path (roadmap scme #1)."
+        },
+        "principals": [
+          {
+            "id": "alice",
+            "type": "user",
+            "groups": [
+              "staff"
+            ],
+            "permissions": []
+          },
+          {
+            "id": "admin1",
+            "type": "user",
+            "groups": [
+              "it-admins"
+            ],
+            "permissions": []
+          },
+          {
+            "id": "bak-admin",
+            "type": "user",
+            "groups": [
+              "backup-admins"
+            ],
+            "permissions": []
+          },
+          {
+            "id": "app-1",
+            "type": "service",
+            "groups": [],
+            "permissions": []
+          },
+          {
+            "id": "svc-legacy",
+            "type": "service",
+            "groups": [
+              "service-accounts"
+            ],
+            "permissions": []
+          }
+        ],
+        "resources": [
+          {
+            "id": "file-share",
+            "type": "data",
+            "protection": "required",
+            "admin_groups": [
+              "it-admins"
+            ]
+          },
+          {
+            "id": "backup-vault",
+            "type": "backup",
+            "protection": "required",
+            "admin_groups": [
+              "backup-admins"
+            ]
+          }
+        ],
+        "controls": [
+          {
+            "id": "fw-edge",
+            "class": "network",
+            "kind": "firewall",
+            "state": {
+              "active": true,
+              "allow_protocols": [
+                "smb"
+              ],
+              "allow_workloads": []
+            }
+          },
+          {
+            "id": "backup-immutable",
+            "class": "recovery",
+            "kind": "backup_immutability",
+            "state": {
+              "immutable": true
+            }
+          },
+          {
+            "id": "app-scope-policy",
+            "class": "identity",
+            "kind": "application_scopes",
+            "state": {
+              "enforced": true,
+              "exempted_apps": []
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e-admin-share-mgmt",
+            "from": "admin1",
+            "to": "file-share",
+            "via": "mgmt",
+            "requires": [],
+            "workload": null,
+            "grants": []
+          },
+          {
+            "id": "e-alice-share",
+            "from": "alice",
+            "to": "file-share",
+            "via": "smb",
+            "requires": [
+              "fw-edge"
+            ],
+            "workload": null,
+            "grants": []
+          },
+          {
+            "id": "e-app-share",
+            "from": "app-1",
+            "to": "file-share",
+            "via": "https",
+            "requires": [
+              "app-scope-policy"
+            ],
+            "workload": null,
+            "grants": []
+          },
+          {
+            "id": "e-bak-admin-vault",
+            "from": "bak-admin",
+            "to": "backup-vault",
+            "via": "mgmt",
+            "requires": [],
+            "workload": null,
+            "grants": []
+          },
+          {
+            "id": "e-svc-backup",
+            "from": "svc-legacy",
+            "to": "backup-vault",
+            "via": "restore",
+            "requires": [
+              "backup-immutable"
+            ],
+            "workload": null,
+            "grants": []
+          }
+        ]
+      },
+      "expected_violations": 1,
+      "violations": [
+        {
+          "resource": "file-share",
+          "principal": "alice",
+          "path": [
+            "e-alice-share"
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "resource": "file-share",
+          "principal": "alice",
+          "path": [
+            "e-alice-share"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "controls-imm-disable",
+      "env": {
+        "apiVersion": "posture/v0",
+        "kind": "SecurityEnvironment",
+        "meta": {
+          "name": "controls-lab",
+          "provider": "generic",
+          "description": "Firewall, backup immutability, and app-scope controls each guard a path to a required resource; weakening any one opens a non-admin path (roadmap scme #1)."
+        },
+        "principals": [
+          {
+            "id": "alice",
+            "type": "user",
+            "groups": [
+              "staff"
+            ],
+            "permissions": []
+          },
+          {
+            "id": "admin1",
+            "type": "user",
+            "groups": [
+              "it-admins"
+            ],
+            "permissions": []
+          },
+          {
+            "id": "bak-admin",
+            "type": "user",
+            "groups": [
+              "backup-admins"
+            ],
+            "permissions": []
+          },
+          {
+            "id": "app-1",
+            "type": "service",
+            "groups": [],
+            "permissions": []
+          },
+          {
+            "id": "svc-legacy",
+            "type": "service",
+            "groups": [
+              "service-accounts"
+            ],
+            "permissions": []
+          }
+        ],
+        "resources": [
+          {
+            "id": "file-share",
+            "type": "data",
+            "protection": "required",
+            "admin_groups": [
+              "it-admins"
+            ]
+          },
+          {
+            "id": "backup-vault",
+            "type": "backup",
+            "protection": "required",
+            "admin_groups": [
+              "backup-admins"
+            ]
+          }
+        ],
+        "controls": [
+          {
+            "id": "fw-edge",
+            "class": "network",
+            "kind": "firewall",
+            "state": {
+              "active": true,
+              "allow_protocols": [],
+              "allow_workloads": []
+            }
+          },
+          {
+            "id": "backup-immutable",
+            "class": "recovery",
+            "kind": "backup_immutability",
+            "state": {
+              "immutable": false
+            }
+          },
+          {
+            "id": "app-scope-policy",
+            "class": "identity",
+            "kind": "application_scopes",
+            "state": {
+              "enforced": true,
+              "exempted_apps": []
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e-admin-share-mgmt",
+            "from": "admin1",
+            "to": "file-share",
+            "via": "mgmt",
+            "requires": [],
+            "workload": null,
+            "grants": []
+          },
+          {
+            "id": "e-alice-share",
+            "from": "alice",
+            "to": "file-share",
+            "via": "smb",
+            "requires": [
+              "fw-edge"
+            ],
+            "workload": null,
+            "grants": []
+          },
+          {
+            "id": "e-app-share",
+            "from": "app-1",
+            "to": "file-share",
+            "via": "https",
+            "requires": [
+              "app-scope-policy"
+            ],
+            "workload": null,
+            "grants": []
+          },
+          {
+            "id": "e-bak-admin-vault",
+            "from": "bak-admin",
+            "to": "backup-vault",
+            "via": "mgmt",
+            "requires": [],
+            "workload": null,
+            "grants": []
+          },
+          {
+            "id": "e-svc-backup",
+            "from": "svc-legacy",
+            "to": "backup-vault",
+            "via": "restore",
+            "requires": [
+              "backup-immutable"
+            ],
+            "workload": null,
+            "grants": []
+          }
+        ]
+      },
+      "expected_violations": 1,
+      "violations": [
+        {
+          "resource": "backup-vault",
+          "principal": "svc-legacy",
+          "path": [
+            "e-svc-backup"
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "resource": "backup-vault",
+          "principal": "svc-legacy",
+          "path": [
+            "e-svc-backup"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "controls-scope-exempt",
+      "env": {
+        "apiVersion": "posture/v0",
+        "kind": "SecurityEnvironment",
+        "meta": {
+          "name": "controls-lab",
+          "provider": "generic",
+          "description": "Firewall, backup immutability, and app-scope controls each guard a path to a required resource; weakening any one opens a non-admin path (roadmap scme #1)."
+        },
+        "principals": [
+          {
+            "id": "alice",
+            "type": "user",
+            "groups": [
+              "staff"
+            ],
+            "permissions": []
+          },
+          {
+            "id": "admin1",
+            "type": "user",
+            "groups": [
+              "it-admins"
+            ],
+            "permissions": []
+          },
+          {
+            "id": "bak-admin",
+            "type": "user",
+            "groups": [
+              "backup-admins"
+            ],
+            "permissions": []
+          },
+          {
+            "id": "app-1",
+            "type": "service",
+            "groups": [],
+            "permissions": []
+          },
+          {
+            "id": "svc-legacy",
+            "type": "service",
+            "groups": [
+              "service-accounts"
+            ],
+            "permissions": []
+          }
+        ],
+        "resources": [
+          {
+            "id": "file-share",
+            "type": "data",
+            "protection": "required",
+            "admin_groups": [
+              "it-admins"
+            ]
+          },
+          {
+            "id": "backup-vault",
+            "type": "backup",
+            "protection": "required",
+            "admin_groups": [
+              "backup-admins"
+            ]
+          }
+        ],
+        "controls": [
+          {
+            "id": "fw-edge",
+            "class": "network",
+            "kind": "firewall",
+            "state": {
+              "active": true,
+              "allow_protocols": [],
+              "allow_workloads": []
+            }
+          },
+          {
+            "id": "backup-immutable",
+            "class": "recovery",
+            "kind": "backup_immutability",
+            "state": {
+              "immutable": true
+            }
+          },
+          {
+            "id": "app-scope-policy",
+            "class": "identity",
+            "kind": "application_scopes",
+            "state": {
+              "enforced": true,
+              "exempted_apps": [
+                "app-1"
+              ]
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e-admin-share-mgmt",
+            "from": "admin1",
+            "to": "file-share",
+            "via": "mgmt",
+            "requires": [],
+            "workload": null,
+            "grants": []
+          },
+          {
+            "id": "e-alice-share",
+            "from": "alice",
+            "to": "file-share",
+            "via": "smb",
+            "requires": [
+              "fw-edge"
+            ],
+            "workload": null,
+            "grants": []
+          },
+          {
+            "id": "e-app-share",
+            "from": "app-1",
+            "to": "file-share",
+            "via": "https",
+            "requires": [
+              "app-scope-policy"
+            ],
+            "workload": null,
+            "grants": []
+          },
+          {
+            "id": "e-bak-admin-vault",
+            "from": "bak-admin",
+            "to": "backup-vault",
+            "via": "mgmt",
+            "requires": [],
+            "workload": null,
+            "grants": []
+          },
+          {
+            "id": "e-svc-backup",
+            "from": "svc-legacy",
+            "to": "backup-vault",
+            "via": "restore",
+            "requires": [
+              "backup-immutable"
+            ],
+            "workload": null,
+            "grants": []
+          }
+        ]
+      },
+      "expected_violations": 1,
+      "violations": [
+        {
+          "resource": "file-share",
+          "principal": "app-1",
+          "path": [
+            "e-app-share"
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "resource": "file-share",
+          "principal": "app-1",
+          "path": [
+            "e-app-share"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "controls-combination",
+      "env": {
+        "apiVersion": "posture/v0",
+        "kind": "SecurityEnvironment",
+        "meta": {
+          "name": "controls-lab",
+          "provider": "generic",
+          "description": "Firewall, backup immutability, and app-scope controls each guard a path to a required resource; weakening any one opens a non-admin path (roadmap scme #1)."
+        },
+        "principals": [
+          {
+            "id": "alice",
+            "type": "user",
+            "groups": [
+              "staff"
+            ],
+            "permissions": []
+          },
+          {
+            "id": "admin1",
+            "type": "user",
+            "groups": [
+              "it-admins"
+            ],
+            "permissions": []
+          },
+          {
+            "id": "bak-admin",
+            "type": "user",
+            "groups": [
+              "backup-admins"
+            ],
+            "permissions": []
+          },
+          {
+            "id": "app-1",
+            "type": "service",
+            "groups": [],
+            "permissions": []
+          },
+          {
+            "id": "svc-legacy",
+            "type": "service",
+            "groups": [
+              "service-accounts"
+            ],
+            "permissions": []
+          }
+        ],
+        "resources": [
+          {
+            "id": "file-share",
+            "type": "data",
+            "protection": "required",
+            "admin_groups": [
+              "it-admins"
+            ]
+          },
+          {
+            "id": "backup-vault",
+            "type": "backup",
+            "protection": "required",
+            "admin_groups": [
+              "backup-admins"
+            ]
+          }
+        ],
+        "controls": [
+          {
+            "id": "fw-edge",
+            "class": "network",
+            "kind": "firewall",
+            "state": {
+              "active": false,
+              "allow_protocols": [],
+              "allow_workloads": []
+            }
+          },
+          {
+            "id": "backup-immutable",
+            "class": "recovery",
+            "kind": "backup_immutability",
+            "state": {
+              "immutable": false
+            }
+          },
+          {
+            "id": "app-scope-policy",
+            "class": "identity",
+            "kind": "application_scopes",
+            "state": {
+              "enforced": true,
+              "exempted_apps": []
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e-admin-share-mgmt",
+            "from": "admin1",
+            "to": "file-share",
+            "via": "mgmt",
+            "requires": [],
+            "workload": null,
+            "grants": []
+          },
+          {
+            "id": "e-alice-share",
+            "from": "alice",
+            "to": "file-share",
+            "via": "smb",
+            "requires": [
+              "fw-edge"
+            ],
+            "workload": null,
+            "grants": []
+          },
+          {
+            "id": "e-app-share",
+            "from": "app-1",
+            "to": "file-share",
+            "via": "https",
+            "requires": [
+              "app-scope-policy"
+            ],
+            "workload": null,
+            "grants": []
+          },
+          {
+            "id": "e-bak-admin-vault",
+            "from": "bak-admin",
+            "to": "backup-vault",
+            "via": "mgmt",
+            "requires": [],
+            "workload": null,
+            "grants": []
+          },
+          {
+            "id": "e-svc-backup",
+            "from": "svc-legacy",
+            "to": "backup-vault",
+            "via": "restore",
+            "requires": [
+              "backup-immutable"
+            ],
+            "workload": null,
+            "grants": []
+          }
+        ]
+      },
+      "expected_violations": 2,
+      "violations": [
+        {
+          "resource": "file-share",
+          "principal": "alice",
+          "path": [
+            "e-alice-share"
+          ]
+        },
+        {
+          "resource": "backup-vault",
+          "principal": "svc-legacy",
+          "path": [
+            "e-svc-backup"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "controls-all",
+      "env": {
+        "apiVersion": "posture/v0",
+        "kind": "SecurityEnvironment",
+        "meta": {
+          "name": "controls-lab",
+          "provider": "generic",
+          "description": "Firewall, backup immutability, and app-scope controls each guard a path to a required resource; weakening any one opens a non-admin path (roadmap scme #1)."
+        },
+        "principals": [
+          {
+            "id": "alice",
+            "type": "user",
+            "groups": [
+              "staff"
+            ],
+            "permissions": []
+          },
+          {
+            "id": "admin1",
+            "type": "user",
+            "groups": [
+              "it-admins"
+            ],
+            "permissions": []
+          },
+          {
+            "id": "bak-admin",
+            "type": "user",
+            "groups": [
+              "backup-admins"
+            ],
+            "permissions": []
+          },
+          {
+            "id": "app-1",
+            "type": "service",
+            "groups": [],
+            "permissions": []
+          },
+          {
+            "id": "svc-legacy",
+            "type": "service",
+            "groups": [
+              "service-accounts"
+            ],
+            "permissions": []
+          }
+        ],
+        "resources": [
+          {
+            "id": "file-share",
+            "type": "data",
+            "protection": "required",
+            "admin_groups": [
+              "it-admins"
+            ]
+          },
+          {
+            "id": "backup-vault",
+            "type": "backup",
+            "protection": "required",
+            "admin_groups": [
+              "backup-admins"
+            ]
+          }
+        ],
+        "controls": [
+          {
+            "id": "fw-edge",
+            "class": "network",
+            "kind": "firewall",
+            "state": {
+              "active": false,
+              "allow_protocols": [
+                "smb"
+              ],
+              "allow_workloads": []
+            }
+          },
+          {
+            "id": "backup-immutable",
+            "class": "recovery",
+            "kind": "backup_immutability",
+            "state": {
+              "immutable": false
+            }
+          },
+          {
+            "id": "app-scope-policy",
+            "class": "identity",
+            "kind": "application_scopes",
+            "state": {
+              "enforced": true,
+              "exempted_apps": [
+                "app-1"
+              ]
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e-admin-share-mgmt",
+            "from": "admin1",
+            "to": "file-share",
+            "via": "mgmt",
+            "requires": [],
+            "workload": null,
+            "grants": []
+          },
+          {
+            "id": "e-alice-share",
+            "from": "alice",
+            "to": "file-share",
+            "via": "smb",
+            "requires": [
+              "fw-edge"
+            ],
+            "workload": null,
+            "grants": []
+          },
+          {
+            "id": "e-app-share",
+            "from": "app-1",
+            "to": "file-share",
+            "via": "https",
+            "requires": [
+              "app-scope-policy"
+            ],
+            "workload": null,
+            "grants": []
+          },
+          {
+            "id": "e-bak-admin-vault",
+            "from": "bak-admin",
+            "to": "backup-vault",
+            "via": "mgmt",
+            "requires": [],
+            "workload": null,
+            "grants": []
+          },
+          {
+            "id": "e-svc-backup",
+            "from": "svc-legacy",
+            "to": "backup-vault",
+            "via": "restore",
+            "requires": [
+              "backup-immutable"
+            ],
+            "workload": null,
+            "grants": []
+          }
+        ]
+      },
+      "expected_violations": 3,
+      "violations": [
+        {
+          "resource": "file-share",
+          "principal": "alice",
+          "path": [
+            "e-alice-share"
+          ]
+        },
+        {
+          "resource": "file-share",
+          "principal": "app-1",
+          "path": [
+            "e-app-share"
+          ]
+        },
+        {
+          "resource": "backup-vault",
+          "principal": "svc-legacy",
+          "path": [
+            "e-svc-backup"
+          ]
+        }
+      ]
     }
   ]
 }

@@ -5,6 +5,18 @@ capability, per track.
 
 ## Completed 2026-12-23 (post-scaffold)
 
+- Firewall, backup-immutability, and app-scope control kinds
+  (`scme/src/scme/modules/core.py`, `sdg/src/sdg/evaluate.py`, roadmap scme
+  #1): three new registry entries, each a distinct effectiveness-dependency
+  shape - `firewall` guards an edge unless its protocol or workload is in the
+  allow list (edge-attribute based), `backup_immutability` guards while the
+  backup copy is immutable (state-only, recovery control), and
+  `application_scopes` guards an app unless exempted (principal based). New
+  mutation ops `add_allow_protocol`, `add_allow_workload`,
+  `add_scope_exemption`; `disable` works through the per-kind primary flag.
+  The `controls.env.json` fixture and seven conformance cases run through
+  both tracks' evaluators, and a registry-sync test pins that scme's
+  EFFECTIVE_FOR and sdg's KIND_EFFECTIVE list the same kinds. 209 tests.
 - Full lattice of minimal revert sets (`sdg/src/sdg/genealogy.py`, roadmap
   sdg #5): `alternative_revert_sets` now finds every inclusion-minimal revert
   set of any size that cleans the first-break environment. Small candidate
@@ -86,7 +98,9 @@ disable); the heaviest active policy alone guards 29 reachability pairs.
 1. More control kinds: firewall rule sets, backup immutability variants,
    application permission scopes. (`conditional_access` landed 2026-12-23,
    adr/0007.) Each kind needs a registry entry in a module pack and a
-   conformance case.
+   conformance case. (Landed 2026-12-23: `firewall`, `backup_immutability`,
+   and `application_scopes` added to both tracks' registries with mutation
+   ops, a fixture, and conformance cases; see Completed.)
 2. More invariants beyond protected_resources: least-privilege (no principal
    holds more permissions than its role declares), segregation of duties
    (approval and execution paths disjoint), recovery independence (backup

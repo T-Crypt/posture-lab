@@ -132,6 +132,50 @@ def main() -> None:
         case("ca-all", cenv, [cmuts[k] for k in ("c1", "c2", "c3", "c4")]),
     ]
 
+    # Control-kind story (roadmap scme #1): firewall, backup immutability, and
+    # app-scope controls each guard a path to a required resource. Weakening any
+    # one opens a non-admin path; the three are independent, so combinations
+    # stack their violations.
+    tnv = SecurityEnvironment.load(ROOT / "scme" / "examples" / "controls.env.json")
+    tmuts = {m.id: m for m in load_mutations(ROOT / "scme" / "examples" / "controls.mutations.json")}
+    control_cases = [
+        case("controls-baseline-clean", tnv, []),
+        case(
+            "controls-fw-disable",
+            tnv,
+            [tmuts["k1"]],
+            expected=[
+                {"resource": "file-share", "principal": "alice", "path": ["e-alice-share"]}
+            ],
+        ),
+        case(
+            "controls-fw-allow-protocol",
+            tnv,
+            [tmuts["k2"]],
+            expected=[
+                {"resource": "file-share", "principal": "alice", "path": ["e-alice-share"]}
+            ],
+        ),
+        case(
+            "controls-imm-disable",
+            tnv,
+            [tmuts["k3"]],
+            expected=[
+                {"resource": "backup-vault", "principal": "svc-legacy", "path": ["e-svc-backup"]}
+            ],
+        ),
+        case(
+            "controls-scope-exempt",
+            tnv,
+            [tmuts["k4"]],
+            expected=[
+                {"resource": "file-share", "principal": "app-1", "path": ["e-app-share"]}
+            ],
+        ),
+        case("controls-combination", tnv, [tmuts["k1"], tmuts["k3"]]),
+        case("controls-all", tnv, [tmuts[k] for k in ("k1", "k2", "k3", "k4")]),
+    ]
+
     doc = {
         "apiVersion": "posture/v0",
         "description": (
@@ -139,7 +183,7 @@ def main() -> None:
             "the environment must evaluate to exactly expected_violations violations. "
             "Regenerate with scripts/generate_conformance.py; do not edit by hand."
         ),
-        "cases": core_cases + membership_cases + ca_cases,
+        "cases": core_cases + membership_cases + ca_cases + control_cases,
     }
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")

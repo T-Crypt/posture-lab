@@ -1,0 +1,32 @@
+{
+  "mutations": [
+    {
+      "id": "k1",
+      "control": "fw-edge",
+      "op": "disable",
+      "args": {},
+      "note": "turn the firewall off entirely"
+    },
+    {
+      "id": "k2",
+      "control": "fw-edge",
+      "op": "add_allow_protocol",
+      "args": { "protocol": "smb" },
+      "note": "allow SMB through the firewall, opening the user file-share path"
+    },
+    {
+      "id": "k3",
+      "control": "backup-immutable",
+      "op": "disable",
+      "args": {},
+      "note": "unlock the backup, making the recovery path tamperable"
+    },
+    {
+      "id": "k4",
+      "control": "app-scope-policy",
+      "op": "add_scope_exemption",
+      "args": { "app": "app-1" },
+      "note": "exempt one app from scope enforcement"
+    }
+  ]
+}

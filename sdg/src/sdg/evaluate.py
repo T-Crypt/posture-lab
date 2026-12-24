@@ -65,12 +65,35 @@ def _group_restriction_effective(state: dict[str, Any], principal: Principal, ed
     return not (set(principal.groups) & set(allowed))
 
 
+def _firewall_effective(state: dict[str, Any], principal: Principal, edge: Edge) -> bool:
+    # Mirrors scme.modules.core.firewall_effective (roadmap scme #1): an allow
+    # rule for the edge's protocol or workload bypasses the firewall.
+    if not state.get("active", False):
+        return False
+    if edge.via in state.get("allow_protocols", []):
+        return False
+    return edge.workload is None or edge.workload not in state.get("allow_workloads", [])
+
+
+def _backup_immutability_effective(state: dict[str, Any], principal: Principal, edge: Edge) -> bool:
+    return bool(state.get("immutable", False))
+
+
+def _application_scopes_effective(state: dict[str, Any], principal: Principal, edge: Edge) -> bool:
+    if not state.get("enforced", False):
+        return False
+    return principal.id not in state.get("exempted_apps", [])
+
+
 KIND_EFFECTIVE: dict[str, EffectiveFn] = {
     "mfa_requirement": _mfa_effective,
     "policy_active": _policy_active_effective,
     "edr_policy": _edr_effective,
     "group_restriction": _group_restriction_effective,
     "conditional_access": _conditional_access_effective,
+    "firewall": _firewall_effective,
+    "backup_immutability": _backup_immutability_effective,
+    "application_scopes": _application_scopes_effective,
 }
 
 

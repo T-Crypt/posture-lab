@@ -78,6 +78,40 @@ def group_restriction_effective(state: dict[str, Any], principal: Principal, edg
     return not (set(principal.groups) & set(allowed))
 
 
+@register_kind("firewall")
+def firewall_effective(state: dict[str, Any], principal: Principal, edge: Edge) -> bool:
+    """Firewall guards an edge unless its traffic is explicitly allowed through.
+
+    An allow rule names a protocol (matched against edge.via) or a workload
+    (matched against edge.workload); traffic matching a rule bypasses the
+    firewall's inspection, leaving the edge unguarded (roadmap scme #1).
+    """
+    if not state.get("active", False):
+        return False
+    if edge.via in state.get("allow_protocols", []):
+        return False
+    return edge.workload is None or edge.workload not in state.get("allow_workloads", [])
+
+
+@register_kind("backup_immutability")
+def backup_immutability_effective(state: dict[str, Any], principal: Principal, edge: Edge) -> bool:
+    """Backup immutability (recovery control): guards the recovery path while the
+    backup copy is immutable, so a restored resource cannot diverge from the
+    protected snapshot. Depends only on the control's own state; pairs with the
+    recovery-independence invariant (roadmap scme #2)."""
+    return bool(state.get("immutable", False))
+
+
+@register_kind("application_scopes")
+def application_scopes_effective(state: dict[str, Any], principal: Principal, edge: Edge) -> bool:
+    """OAuth app scope enforcement: guards an app's access path while scope
+    enforcement is on and the app is not exempted from it. An exempted app
+    falls back to its full directory permissions (roadmap scme #1)."""
+    if not state.get("enforced", False):
+        return False
+    return principal.id not in state.get("exempted_apps", [])
+
+
 # --- mutation ops ---
 
 # Which state flag each core kind treats as its primary enforcement switch.
@@ -87,6 +121,9 @@ _PRIMARY_FLAG = {
     "edr_policy": "active",
     "group_restriction": "default_deny",
     "conditional_access": "active",
+    "firewall": "active",
+    "backup_immutability": "immutable",
+    "application_scopes": "enforced",
 }
 
 
@@ -149,6 +186,33 @@ def op_expand_groups(state: dict[str, Any], args: dict[str, Any], control: Contr
     group = _arg(args, "group", "expand_groups")
     new = dict(state)
     new["allowed_groups"] = list(state.get("allowed_groups", [])) + [group]
+    return new
+
+
+@register_op("add_allow_protocol")
+def op_add_allow_protocol(state: dict[str, Any], args: dict[str, Any], control: Control) -> dict[str, Any]:
+    """Allow one protocol through the firewall (firewall); opens edges via it."""
+    protocol = _arg(args, "protocol", "add_allow_protocol")
+    new = dict(state)
+    new["allow_protocols"] = list(state.get("allow_protocols", [])) + [protocol]
+    return new
+
+
+@register_op("add_allow_workload")
+def op_add_allow_workload(state: dict[str, Any], args: dict[str, Any], control: Control) -> dict[str, Any]:
+    """Allow one workload through the firewall (firewall); opens edges carrying it."""
+    workload = _arg(args, "workload", "add_allow_workload")
+    new = dict(state)
+    new["allow_workloads"] = list(state.get("allow_workloads", [])) + [workload]
+    return new
+
+
+@register_op("add_scope_exemption")
+def op_add_scope_exemption(state: dict[str, Any], args: dict[str, Any], control: Control) -> dict[str, Any]:
+    """Exempt one app from scope enforcement (application_scopes)."""
+    app = _arg(args, "app", "add_scope_exemption")
+    new = dict(state)
+    new["exempted_apps"] = list(state.get("exempted_apps", [])) + [app]
     return new
 
 
