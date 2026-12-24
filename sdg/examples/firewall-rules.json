@@ -1,0 +1,68 @@
+[
+  {
+    "Name": "File and Printer Sharing (SMB-In)",
+    "DisplayName": "File and Printer Sharing (SMB-In)",
+    "Enabled": true,
+    "Action": "Allow",
+    "Direction": "Inbound",
+    "Profile": "Private",
+    "Protocol": "TCP",
+    "LocalPort": "445",
+    "Program": ""
+  },
+  {
+    "Name": "Remote Desktop - User Mode (TCP-In)",
+    "DisplayName": "Remote Desktop - User Mode (TCP-In)",
+    "Enabled": true,
+    "Action": "Allow",
+    "Direction": "Inbound",
+    "Profile": "Domain",
+    "Protocol": "TCP",
+    "LocalPort": "3389",
+    "Program": ""
+  },
+  {
+    "Name": "Legacy SNMP",
+    "DisplayName": "Legacy SNMP",
+    "Enabled": false,
+    "Action": "Allow",
+    "Direction": "Inbound",
+    "Profile": "Any",
+    "Protocol": "UDP",
+    "LocalPort": "161",
+    "Program": ""
+  },
+  {
+    "Name": "Block NetBIOS",
+    "DisplayName": "Block NetBIOS",
+    "Enabled": true,
+    "Action": "Block",
+    "Direction": "Inbound",
+    "Profile": "Any",
+    "Protocol": "UDP",
+    "LocalPort": "137",
+    "Program": ""
+  },
+  {
+    "Name": "Backup Agent Out",
+    "DisplayName": "Backup Agent Out",
+    "Enabled": true,
+    "Action": "Allow",
+    "Direction": "Outbound",
+    "Profile": "Any",
+    "Protocol": "TCP",
+    "LocalPort": "Any",
+    "Program": "C:\\Program Files\\Backup\\agent.exe"
+  },
+  {
+    "Name": "Wildcard Allow",
+    "DisplayName": "Wildcard Allow",
+    "Enabled": true,
+    "Action": "Allow",
+    "Direction": "Inbound",
+    "Profile": "Any",
+    "Protocol": "Any",
+    "LocalPort": "Any",
+    "Program": "Any"
+  }
+]

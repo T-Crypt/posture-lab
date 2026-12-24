@@ -6,5 +6,6 @@ fetching lives in sdg.auth.entra.
 """
 
 from sdg.export.entra import build_environment, referenced_groups
+from sdg.export.firewall import build_environment as build_firewall_environment
 
-__all__ = ["build_environment", "referenced_groups"]
+__all__ = ["build_environment", "build_firewall_environment", "referenced_groups"]

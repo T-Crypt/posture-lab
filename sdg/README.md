@@ -26,6 +26,7 @@ objects", documented in `src/sdg/events.py` and `src/sdg/adapters/`.
     python3 -m sdg blame --env <env.json> --events <events.jsonl>
     python3 -m sdg restore-plan --env <env.json> --events <events.jsonl>
     python3 -m sdg entra-import --input <export.json> [--baseline <env.json>] --out <events.jsonl>
+    python3 -m sdg firewall-build-baseline --input <rules.json> [--profiles <profiles.json>] --out <env.json>
 
 Add `--json` to any command. Exit codes: 0 clean/informational, 1 violations
 found, 2 error.
@@ -45,6 +46,9 @@ Without installing: prefix with `PYTHONPATH=src`. After
   audit export (CA policy lifecycle, group membership, failed and unmapped
   entries). `entra-import` converts it, `replay` shows the CA policy being
   disabled as the first break, `blame` names the restore.
+- `examples/firewall-rules.json`: a Windows Firewall rule export.
+  `firewall-build-baseline` builds a one-control environment; the export names
+  mechanisms, not topology, so merge it into a baseline that carries edges.
 
 This package is independent of `scme`: same IR contract (`../schema/`),
 same evaluator semantics, no shared code. See

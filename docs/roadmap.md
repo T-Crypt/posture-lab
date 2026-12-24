@@ -5,6 +5,13 @@ capability, per track.
 
 ## Completed 2026-12-23 (post-scaffold)
 
+- Firewall rule export builder (roadmap scme #5, firewall half):
+  `sdg/src/sdg/export/firewall.py` and `sdg firewall-build-baseline` turn a
+  Windows Firewall rule export (Get-NetFirewallRule joined with its port and
+  application filters) into a SecurityEnvironment with one mutable `firewall`
+  control. Active comes from an optional profile export; allow protocols and
+  workloads come from enabled Allow rules. A test proves the built baseline
+  passes `scme check`. The Windows security policies adapter stays open.
 - Mutation pack loading via entry points (roadmap scme #4):
   `scme.modules.discover_packs()` imports every module published under the
   `scme.packs` entry point group at package import, so a community pack
@@ -161,7 +168,10 @@ disable); the heaviest active policy alone guards 29 reachability pairs.
 5. Provider adapters that export real environments into the IR: Microsoft
    Entra is done on the sdg side (`sdg/src/sdg/export/`, adr/0007); the
    built baseline loads directly into scme for mutation analysis. Still
-   open: Windows security policies, firewall rule exports.
+   open: Windows security policies, firewall rule exports. (Firewall half
+   landed 2026-12-23: `sdg/src/sdg/export/firewall.py` builds a baseline from
+   a `Get-NetFirewallRule` export via `sdg firewall-build-baseline`, with a
+   fixture and tests. Windows security policies still open. See Completed.)
 6. YAML input once a YAML dependency is justified (see adr/0003).
    (Landed 2026-12-23: `scme.io.load_document` dispatches on the file suffix;
    `.yaml`/`.yml` uses pyyaml (optional extra `scme[yaml]`), `.json` stays

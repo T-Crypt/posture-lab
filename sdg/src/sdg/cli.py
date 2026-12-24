@@ -12,6 +12,8 @@ Commands:
                                                        convert Entra audit exports to events
     sdg entra-build-baseline --ca <f> --group-members <f> --out <env>
                                                        build a baseline from tenant exports
+    sdg firewall-build-baseline --input <f> [--profiles <f>] --out <env>
+                                                       build a baseline from a firewall rule export
 
 Exit codes: 0 clean/informational, 1 violations found, 2 error.
 replay: 1 when any version is dirty. blame: 1 when a break is found.
@@ -43,7 +45,7 @@ from sdg.auth.entra import (
     load_cached_token,
 )
 from sdg.events import ChangeEvent, EventError, load_jsonl
-from sdg.export import build_environment, referenced_groups
+from sdg.export import build_environment, build_firewall_environment, referenced_groups
 from sdg.genealogy import analyze
 from sdg.model import DriftError, SecurityEnvironment
 from sdg.replay import ReplayError, replay
@@ -134,6 +136,19 @@ def build_parser() -> argparse.ArgumentParser:
     p_build.add_argument("--out", required=True, help="write the baseline environment here")
     p_build.add_argument("--json", action="store_true", help="machine-readable summary")
     p_build.set_defaults(func=_cmd_entra_build_baseline)
+
+    p_fw_build = sub.add_parser(
+        "firewall-build-baseline",
+        help="build a SecurityEnvironment baseline from a Windows Firewall rule export",
+    )
+    p_fw_build.add_argument("--input", required=True, help="firewall rule export JSON")
+    p_fw_build.add_argument(
+        "--profiles", help="optional Get-NetFirewallProfile export JSON; decides active"
+    )
+    p_fw_build.add_argument("--name", default="host-firewall", help="environment meta name")
+    p_fw_build.add_argument("--out", required=True, help="write the baseline environment here")
+    p_fw_build.add_argument("--json", action="store_true", help="machine-readable summary")
+    p_fw_build.set_defaults(func=_cmd_firewall_build_baseline)
 
     return parser
 
@@ -556,6 +571,40 @@ def _cmd_entra_build_baseline(args: argparse.Namespace) -> int:
         print(
             f"baseline violations: {summary['baseline_violations']} "
             "(unreachable-by-policy reachability; report-only policies count here)"
+        )
+    return 0
+
+
+def _cmd_firewall_build_baseline(args: argparse.Namespace) -> int:
+    try:
+        rules_doc = json.loads(Path(args.input).read_text(encoding="utf-8"))
+        profiles = (
+            json.loads(Path(args.profiles).read_text(encoding="utf-8")) if args.profiles else None
+        )
+        env_dict = build_firewall_environment(rules_doc, profiles, name=args.name)
+        env = SecurityEnvironment.from_dict(env_dict)
+        env.validate()
+    except (ValueError, KeyError) as exc:
+        print(f"baseline build failed: {exc}", file=sys.stderr)
+        return 2
+
+    out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(env.to_dict(), indent=2) + "\n", encoding="utf-8")
+
+    from sdg.evaluate import evaluate
+
+    summary = {
+        "out": str(out),
+        "controls": len(env.controls),
+        "baseline_violations": len(evaluate(env)),
+    }
+    if args.json:
+        print(json.dumps(summary, indent=2))
+    else:
+        print(
+            f"wrote {out}: {summary['controls']} controls, "
+            f"{summary['baseline_violations']} baseline violations"
         )
     return 0
 

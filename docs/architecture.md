@@ -125,7 +125,12 @@ Unknown control kinds are errors, not silent passes.
   turning tenant exports into a SecurityEnvironment. The Entra builder maps
   CA policies to `conditional_access` controls, applications to protected
   resources, and group scope to per-user edges, so replay can evaluate real
-  CA history. CLI: `sdg entra-build-baseline`.
+  CA history. CLI: `sdg entra-build-baseline`. The firewall builder maps a
+  `Get-NetFirewallRule` export to one `firewall` control: active from an
+  optional profile export, allow protocols and workloads from enabled Allow
+  rules. The export names mechanisms, not topology, so the built environment
+  carries no edges; merge the control into a baseline that has reachability.
+  CLI: `sdg firewall-build-baseline`.
 - `replay.py` applies events to a cloned baseline, revalidates after every
   event, and evaluates every version.
 - `genealogy.py` answers these questions:
