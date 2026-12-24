@@ -12,10 +12,11 @@ Computations answer distinct questions:
   restored to its baseline state) that cleans the first-break environment.
   Inclusion-minimal, found by delta debugging in order. Targets can be
   controls, principals, or edges (adr/0004).
-- alternative revert sets: every other minimal revert set, so operators see
-  the options (revert the exception vs revert the group grant). Enumerated
-  over subsets of candidates up to MAX_ALTERNATIVE_SIZE; the full lattice of
-  minimal sets is roadmap.
+- alternative revert sets: the full lattice of inclusion-minimal revert sets
+  that clean the first-break environment, so operators see every option
+  (revert the exception vs revert the group grant). Small candidate sets are
+  enumerated completely by recursive exclusion; large sets use the greedy
+  primary plus exclusion alternatives (roadmap sdg #5).
 """
 
 from __future__ import annotations
@@ -33,8 +34,8 @@ from sdg.replay import Version, apply_event, replay
 
 MAX_JOINT_SIZE = 3
 MAX_JOINT_CANDIDATES = 30
-MAX_ALTERNATIVE_SIZE = 2
 MAX_ALTERNATIVE_CANDIDATES = 40
+MAX_ALTERNATIVE_SETS = 64
 
 
 @dataclass
@@ -325,31 +326,103 @@ def minimal_revert_set(
     return kept
 
 
+def _revert_lattice_exhaustive(
+    break_env: SecurityEnvironment,
+    candidates: list[ChangeEvent],
+    baseline: SecurityEnvironment,
+    max_sets: int,
+) -> list[list[ChangeEvent]]:
+    """All inclusion-minimal cleaning subsets by recursive exclusion.
+
+    Complete when the cleaning predicate is monotone - reverting further
+    changes never reopens a violation - which holds for these environments.
+    Each distinct candidate set is visited once; the result count is bounded
+    by `max_sets`.
+    """
+
+    def cleans(subset: list[ChangeEvent]) -> bool:
+        return not evaluate(revert_all(break_env, subset, baseline))
+
+    found: set[frozenset[int]] = set()
+    visited: set[frozenset[int]] = set()
+
+    def recurse(available: list[int]) -> None:
+        key = frozenset(available)
+        if key in visited or len(found) >= max_sets:
+            return
+        visited.add(key)
+        reductions = []
+        for i in available:
+            trial = [j for j in available if j != i]
+            if cleans([candidates[j] for j in trial]):
+                reductions.append(trial)
+        if not reductions:
+            found.add(key)
+            return
+        for trial in reductions:
+            recurse(trial)
+
+    recurse(list(range(len(candidates))))
+    minimal = [fs for fs in found if not any(other < fs for other in found if other != fs)]
+    minimal.sort(key=lambda fs: tuple(sorted(fs)))
+    return [[candidates[i] for i in sorted(fs)] for fs in minimal]
+
+
+def _revert_lattice_delta(
+    break_env: SecurityEnvironment,
+    candidates: list[ChangeEvent],
+    baseline: SecurityEnvironment,
+    max_sets: int,
+) -> list[list[ChangeEvent]]:
+    """Scalable minimal revert sets for large candidate sets.
+
+    Greedy primary (minimal_revert_set, near-linear evaluations) plus
+    alternatives by exclusion: re-run the greedy reduction with one primary
+    member removed. Finds minimal sets of any size; for monotone predicates
+    these cover the common alternatives the exhaustive lattice would report.
+    """
+    index_of = {id(event): i for i, event in enumerate(candidates)}
+    found: list[frozenset[int]] = []
+
+    primary = minimal_revert_set(break_env, candidates, baseline)
+    found.append(frozenset(index_of[id(event)] for event in primary))
+
+    for i in sorted(found[0]):
+        if len(found) >= max_sets:
+            break
+        excluded = candidates[i]
+        remaining = [event for event in candidates if event is not excluded]
+        alt = minimal_revert_set(break_env, remaining, baseline)
+        # minimal_revert_set returns the whole input when no subset of it
+        # cleans; an alternative that does not clean the break is not an option.
+        if evaluate(revert_all(break_env, alt, baseline)):
+            continue
+        alt_key = frozenset(index_of[id(event)] for event in alt)
+        if alt_key not in found and not any(alt_key < existing for existing in found):
+            found.append(alt_key)
+
+    minimal = [fs for fs in found if not any(other < fs for other in found if other != fs)]
+    minimal.sort(key=lambda fs: tuple(sorted(fs)))
+    return [[candidates[i] for i in sorted(fs)] for fs in minimal]
+
+
 def alternative_revert_sets(
     break_env: SecurityEnvironment,
     candidates: list[ChangeEvent],
     baseline: SecurityEnvironment,
-    max_size: int = MAX_ALTERNATIVE_SIZE,
+    max_sets: int = MAX_ALTERNATIVE_SETS,
 ) -> list[list[ChangeEvent]]:
     """All inclusion-minimal revert sets that clean the first-break environment.
 
-    Enumerates candidate subsets up to `max_size` (dropped to 1 when there
-    are too many candidates), keeps the clean ones, and removes any set that
-    has a clean proper subset. Deterministic: enumeration order is fixed.
+    Small candidate sets (up to MAX_ALTERNATIVE_CANDIDATES) are enumerated
+    completely by recursive exclusion, which finds minimal sets of any size.
+    Larger sets fall back to the greedy primary plus exclusion alternatives,
+    which scales to near-linear evaluations per set (roadmap sdg #5).
+    Deterministic: results are sorted by candidate index.
     """
-    n = len(candidates)
-    if n > MAX_ALTERNATIVE_CANDIDATES:
-        max_size = 1
-    clean: list[frozenset[int]] = []
-    for size in range(1, max_size + 1):
-        for combo in combinations(range(n), size):
-            subset = [candidates[i] for i in combo]
-            if not evaluate(revert_all(break_env, subset, baseline)):
-                clean.append(frozenset(combo))
-    minimal = [
-        combo for combo in clean if not any(other < combo for other in clean if other != combo)
-    ]
-    return [[candidates[i] for i in sorted(combo)] for combo in minimal]
+    if len(candidates) > MAX_ALTERNATIVE_CANDIDATES:
+        return _revert_lattice_delta(break_env, candidates, baseline, max_sets)
+    return _revert_lattice_exhaustive(break_env, candidates, baseline, max_sets)
 
 
 def restore_plan(

@@ -5,9 +5,11 @@ from pathlib import Path
 
 from sdg.events import ChangeEvent, load_jsonl
 from sdg.genealogy import (
+    MAX_ALTERNATIVE_CANDIDATES,
     MAX_JOINT_CANDIDATES,
     _joint_causes_delta,
     _joint_causes_exhaustive,
+    alternative_revert_sets,
     analyze,
     ddmin_minimal_violation,
     find_first_break,
@@ -178,3 +180,88 @@ def test_joint_causes_routes_large_candidate_sets_to_delta_debugging():
     result = [[c.id for c in group] for group in joint_causes(env, candidates)]
     # The hidden interaction survives 40 benign distractors.
     assert result == [["ch-m1", "ch-m2"]]
+
+
+# --- full revert lattice (roadmap sdg #5) ---
+
+
+def _two_violation_env(c1_active: bool, c2_active: bool) -> SecurityEnvironment:
+    """Two independent violations, each guarded by its own control."""
+    return SecurityEnvironment.from_dict(
+        {
+            "apiVersion": "posture/v0",
+            "kind": "SecurityEnvironment",
+            "meta": {"name": "two-viol", "provider": "generic"},
+            "principals": [
+                {"id": "p1", "type": "user", "groups": []},
+                {"id": "p2", "type": "user", "groups": []},
+            ],
+            "resources": [
+                {"id": "R1", "type": "management_plane", "protection": "required", "admin_groups": ["admins"]},
+                {"id": "R2", "type": "management_plane", "protection": "required", "admin_groups": ["admins"]},
+            ],
+            "controls": [
+                {"id": "c1", "class": "network", "kind": "policy_active", "state": {"active": c1_active}},
+                {"id": "c2", "class": "network", "kind": "policy_active", "state": {"active": c2_active}},
+            ],
+            "edges": [
+                {"id": "e1", "from": "p1", "to": "R1", "via": "x", "requires": ["c1"]},
+                {"id": "e2", "from": "p2", "to": "R2", "via": "x", "requires": ["c2"]},
+            ],
+        }
+    )
+
+
+def _control_event(event_id: str, control: str, active: bool) -> ChangeEvent:
+    return ChangeEvent(
+        id=event_id,
+        ts="2026-01-01T00:00:00Z",
+        actor="a",
+        source="test",
+        target=f"control:{control}",
+        operation="update",
+        state_after={"active": active},
+    )
+
+
+def _inert_group_events(count: int) -> list[ChangeEvent]:
+    """add_group events for a group no edge or control references: individually
+    and jointly inert, so they pad a candidate set without changing reachability."""
+    return [
+        ChangeEvent(
+            id=f"inert-{i:02d}",
+            ts=f"2026-01-01T01:{i:02d}:00Z",
+            actor="sync",
+            source="test",
+            target="principal:p1",
+            operation="add_group",
+            state_after={"group": f"inert-group-{i}"},
+        )
+        for i in range(count)
+    ]
+
+
+def test_revert_lattice_finds_a_size_two_minimal_set():
+    # Two independent violations, each guarded by its own control. Neither
+    # single revert cleans; only reverting both does, so the minimal cleaning
+    # set has size 2.
+    baseline = _two_violation_env(True, True)
+    break_env = _two_violation_env(False, False)
+    e1 = _control_event("e1", "c1", False)
+    e2 = _control_event("e2", "c2", False)
+    lattice = alternative_revert_sets(break_env, [e1, e2], baseline)
+    assert [[c.id for c in group] for group in lattice] == [["e1", "e2"]]
+
+
+def test_revert_lattice_delta_path_finds_size_two_at_scale():
+    # Same size-2 story padded past MAX_ALTERNATIVE_CANDIDATES with inert
+    # events. The old enumeration capped to size-1 reverts here and would have
+    # reported nothing; the delta path finds the size-2 set.
+    baseline = _two_violation_env(True, True)
+    break_env = _two_violation_env(False, False)
+    e1 = _control_event("e1", "c1", False)
+    e2 = _control_event("e2", "c2", False)
+    candidates = [e1, e2] + _inert_group_events(MAX_ALTERNATIVE_CANDIDATES + 2)
+    assert len(candidates) > MAX_ALTERNATIVE_CANDIDATES  # confirms the delta path
+    lattice = alternative_revert_sets(break_env, candidates, baseline)
+    assert [[c.id for c in group] for group in lattice] == [["e1", "e2"]]

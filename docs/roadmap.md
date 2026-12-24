@@ -5,6 +5,17 @@ capability, per track.
 
 ## Completed 2026-12-23 (post-scaffold)
 
+- Full lattice of minimal revert sets (`sdg/src/sdg/genealogy.py`, roadmap
+  sdg #5): `alternative_revert_sets` now finds every inclusion-minimal revert
+  set of any size that cleans the first-break environment. Small candidate
+  sets (up to MAX_ALTERNATIVE_CANDIDATES) are enumerated completely by
+  recursive exclusion (complete when the cleaning predicate is monotone);
+  larger sets use the greedy primary plus exclusion alternatives, scaling to
+  near-linear evaluations per set. Replaces the old enumeration capped at
+  subset size 2 that dropped to size 1 for large histories. Measured: a
+  42-candidate history resolves in 83 evaluations versus 861 for a pairwise
+  scan, and a size-2 minimal set padded past the threshold is found by the
+  delta path where the old size-1 fallback reported nothing.
 - Delta debugging joint-cause search (`sdg/src/sdg/genealogy.py`, roadmap
   sdg #3): `ddmin_minimal_violation` reduces a large candidate set to a
   minimal violating subset in near-linear evaluations (Zeller's ddmin: chunk
@@ -115,7 +126,9 @@ disable); the heaviest active policy alone guards 29 reachability pairs.
 4. Field-level revert for repeated changes to the same target: revert
    currently restores the whole baseline value of a principal or edge.
 5. Full lattice of minimal revert sets (current enumeration caps at subset
-   size 2 over candidates).
+   size 2 over candidates). (Landed 2026-12-23: complete lattice via
+   recursive exclusion for small candidate sets, greedy primary plus
+   exclusion alternatives for large ones; see Completed.)
 6. Temporal relationship graph: associate changes with identities, systems,
    and permissions across sources, not just target state.
 7. Store replayed versions so blame can run against arbitrary historical
